@@ -1314,7 +1314,7 @@ function act(a,id,el){
   case 'import':{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.sections)throw 0;const snap=snapshot();localStorage.setItem(KEY,JSON.stringify(d));load();save();view='dash';render();toast('Backup restored',()=>restore(snap))}catch(e){toast('That file is not a Barakah backup')}};r.readAsText(f.files[0])};f.click();return}
   case 'syncConnect':return syncConnect();
   case 'syncNow':return SY.on?syncNow(true):(view='settings',render());
-  case 'syncOff':{SY.on=false;gTok=null;saveSY();setSync('off');render();return toast('Sync turned off on this device — your Drive copy is kept')}
+  case 'syncOff':{SY.on=false;SY.email='';dropToken();saveSY();setSync('off');render();return toast('Sync turned off on this device — your Drive copy is kept')}
   case 'install':{if(installEvt){installEvt.prompt();installEvt.userChoice.then(()=>{installEvt=null;render()})}return}
   case 'factory':{const snap=snapshot();S=defaults();view='dash';save();render();return toast('Everything reset',()=>restore(snap))}
  }
@@ -1350,15 +1350,26 @@ function syncChipHTML(){
  return `<div id="syncchip" class="syncchip ${t[0]}" data-act="syncNow" title="${esc(syncMsg||'Google Drive sync')}">${t[1]}</div>`}
 function loadGIS(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();
  const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.onload=ok;x.onerror=()=>no(new Error('Could not reach Google — check the internet'));document.head.appendChild(x)})}
+const TOK_KEY='barakah.tok',DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+try{const t=JSON.parse(localStorage.getItem(TOK_KEY)||'null');if(t&&t.e>Date.now()+60000){gTok=t.t;gExp=t.e}}catch(e){}
 function getToken(consent){return loadGIS().then(()=>new Promise((ok,no)=>{
- const c=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:'https://www.googleapis.com/auth/drive.file',
-  callback:r=>{if(r.error)return no(new Error(r.error_description||r.error));gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok(gTok)},
+ const c=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:DRIVE_SCOPE,...(SY.email?{login_hint:SY.email,hint:SY.email}:{}),
+  callback:r=>{if(r.error)return no(new Error(r.error_description||r.error));
+   if(google.accounts.oauth2.hasGrantedAllScopes&&!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE_SCOPE))return no(new Error('scope'));
+   gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;localStorage.setItem(TOK_KEY,JSON.stringify({t:gTok,e:gExp}));ok(gTok)},
   error_callback:e=>no(new Error(e.type==='popup_closed'?'Google sign-in window was closed':e.type==='popup_failed_to_open'?'popup':'Google sign-in failed'))});
- c.requestAccessToken({prompt:consent?'consent':''})}))}
+ c.requestAccessToken({prompt:consent&&!SY.email?'consent':''})}))}
+const SCOPE_MSG='Google did not give Drive access — on the Google screen, tick the box that lets Barakah see and save its own files, then try again';
+function dropToken(){gTok=null;gExp=0;localStorage.removeItem(TOK_KEY)}
 async function gfetch(url,opt={}){
  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+gTok}});
- if(r.status===401||r.status===403&&!/upload/.test(url)){gTok=null;throw new Error('auth')}
+ if(r.status===401){dropToken();throw new Error('auth')}
+ if(r.status===403){let why='';try{why=JSON.stringify(await r.clone().json())}catch(e){}
+  if(/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(why))throw new Error('Google Drive access is not switched on for Barakah yet — try again in a few minutes');
+  if(/insufficient|SCOPE/i.test(why)){dropToken();throw new Error('scope')}
+  throw new Error('Google Drive refused the request (403)')}
  if(!r.ok)throw new Error('Google Drive answered '+r.status);return r}
+async function driveWho(){try{const j=await (await gfetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();if(j.user?.emailAddress){SY.email=j.user.emailAddress;saveSY()}}catch(e){}}
 const DRV='https://www.googleapis.com/drive/v3/files',UPL='https://www.googleapis.com/upload/drive/v3/files';
 async function driveFind(){
  if(SY.fileId){try{const j=await (await gfetch(`${DRV}/${SY.fileId}?fields=id,trashed`)).json();if(!j.trashed)return SY.fileId}catch(e){if(e.message==='auth')throw e}}
@@ -1396,7 +1407,7 @@ async function syncNow(gesture,first){
   else if(lt>rt)await driveUpload();
   else{SY.last=Date.now();saveSY()}
   setSync('ok');
- }catch(e){setSync(e.message==='auth'||e.message==='popup'?'paused':'error',e.message==='auth'?'Tap to sign in to Google again':e.message==='popup'?'Allow pop-ups, then tap to sync':e.message)}
+ }catch(e){setSync(e.message==='auth'||e.message==='popup'?'paused':'error',e.message==='auth'?'Tap to sign in to Google again':e.message==='popup'?'Allow pop-ups, then tap to sync':e.message==='scope'?SCOPE_MSG:e.message)}
  finally{syncBusy=false}}
 function syncSoon(){if(!SY.on||!ONLINE)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),2500)}
 function chooseCopy(remote){
@@ -1410,8 +1421,8 @@ function chooseCopy(remote){
 async function syncConnect(){
  const id=($('#gcid')?.value||'').trim();if(id&&!window.BARAKAH_CLIENT_ID){SY.clientId=id;saveSY()}
  if(!clientId())return toast('Paste your Google client ID first');
- try{setSync('syncing');await getToken(true);SY.on=true;saveSY();setSync('idle');await syncNow(true,true);if(syncState==='ok')toast('☁ Google Drive sync is on')}
- catch(e){setSync(SY.on?'error':'off',e.message);toast(e.message==='popup'?'Your browser blocked the Google window — allow pop-ups and try again':e.message)}}
+ try{setSync('syncing');await getToken(true);await driveWho();SY.on=true;saveSY();setSync('idle');await syncNow(true,true);if(syncState==='ok')toast('☁ Google Drive sync is on')}
+ catch(e){setSync(SY.on?'error':'off',e.message);toast(e.message==='popup'?'Your browser blocked the Google window — allow pop-ups and try again':e.message==='scope'?SCOPE_MSG:e.message)}}
 function syncBoxHTML(){
  if(!ONLINE)return `<p>Sync with Google Drive works in the online version of Barakah (the same app, opened from its web link). Here, use <b>Export backup</b> below to move your data there once.</p>`;
  return SY.on?`<p>On · your planner is saved to <b>Google Drive › ${DRIVE_FOLDER} › ${DRIVE_FILE}</b> and kept the same on every device you connect. Last synced ${ago(SY.last)}.${syncState==='error'?`<br><span style="color:#ff8a9a">${esc(syncMsg)}</span>`:''}</p>
@@ -1433,7 +1444,7 @@ if(ONLINE){
  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(false)});
  setInterval(()=>{if(document.visibilityState==='visible')syncNow(false)},90000);
- document.addEventListener('pointerdown',e=>{if(syncState==='paused'&&!e.target.closest('[data-act=syncNow]'))syncNow(true)},true);
+ let autoResumed=false;document.addEventListener('pointerdown',e=>{if(syncState==='paused'&&!autoResumed&&!e.target.closest('[data-act=syncNow]')){autoResumed=true;syncNow(true)}},true);
 }
 
 function render(){
