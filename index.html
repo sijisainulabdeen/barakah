@@ -512,7 +512,12 @@ main{overflow-y:auto;padding:34px 46px 70px;scroll-behavior:smooth}
  .syncchip{position:fixed;top:10px;right:10px;z-index:30;margin:0;padding:5px 10px;font-size:11px;backdrop-filter:blur(12px);background:rgba(10,11,22,.8)}
  .hero{margin-bottom:18px}.hero h2{font-size:27px}.dates{text-align:left}
  .overall{grid-template-columns:1fr;justify-items:center;gap:18px;padding:20px}
- .shead{gap:12px;margin-bottom:16px}.shead .tile{--s:52px}.shead h2{font-size:26px}.shead .ttl{min-width:0}
+ .shead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px 14px;margin-bottom:18px}
+ .shead .tile{--s:52px}.shead h2{font-size:24px;line-height:1.15;overflow-wrap:break-word}.shead .ttl{min-width:0}
+ .shead .ring{--s:58px!important;--w:6px!important}.shead .ring b{font-size:14px}
+ .shead .tools{grid-column:1/-1;display:flex;gap:8px;margin:0}.shead .tools .btn{flex:1;justify-content:center}.shead .tools .btn.danger{flex:0 0 auto}
+ aside{backdrop-filter:none;background:rgba(9,10,20,.96)}
+ .syncchip{top:auto;bottom:calc(88px + env(safe-area-inset-bottom))}
  .item{gap:10px;padding:13px 12px}
  .quickadd{flex-wrap:wrap;padding:9px}.quickadd input.amt{flex:1 1 90px}
  .flow{grid-template-columns:1fr;gap:6px}.flow .op{height:30px}.flow .op span{width:30px;height:30px;font-size:17px}
@@ -1041,7 +1046,7 @@ function trackerHTML(s){
      <div class="bar" style="margin-top:10px"><span style="width:${Math.min(100,now/c.goal*100)}%"></span></div><div class="fx">${Math.round(now/c.goal*100)}% of ${short(c.goal,cur)} goal · ${money(need,cur)} still needed</div></div>
  </div>
  ${last>=0?`<div class="glass fcline ${diff>=0?'up':'down'}">${diff>=0?'▲':'▼'} By end of ${labels[last]} the forecast was <b>${money(fcNow,cur)}</b> — you have <b>${money(now,cur)}</b>, so you are <b>${money(Math.abs(diff),cur)} ${diff>=0?'ahead':'behind'}</b>.</div>`:''}
- <div class="glass mtrack"><h4>Type how much you saved each month <span>(${esc(cur)} · everything together)</span></h4>
+ <div class="glass mtrack"><h4>Type how much you saved each month <span>(${esc(cur)} · ${'everything together'})</span></h4>
   <div class="mgrid">${labels.map((l,k)=>{const a=c.actual[k],open=k<=last+1?(k?closeA(k-1):c.start):null,d=a==null?null:a-fm[k];
    return `<div class="mcell ${a!=null?(d>=0?'up':'down'):''} ${k===last+1?'next':''}" style="--h:${(k*30+190)%360}">
     <b>${l}</b>
@@ -1149,10 +1154,10 @@ function renderSettings(){
  $('#main').innerHTML=`<div class="view settings" style="max-width:740px">
   <div class="hero"><div><div class="hello">Preferences</div><h2>Settings</h2></div></div>
   <div class="glass"><h4>Personal</h4><p>Shown on your dashboard. The currency is the default for money items (items can have their own, e.g. INR).</p>
-   <div class="row"><div class="field"><label>Your name</label><input id="sName" value="${esc(S.settings.name)}" placeholder="Your name"></div>
+   <div class="row"><div class="field"><label>Your name</label><input id="sName" value="${esc(S.settings.name)}" placeholder="${'Your name'}"></div>
    <div class="field"><label>Default currency</label><input id="sCur" value="${esc(S.settings.currency)}" placeholder="AED, INR, $…"></div></div>
    <button class="btn primary" data-act="saveSettings">Save</button></div>
-
+${''}
   <div class="glass"><h4>☁ Google Drive sync</h4><div id="syncbox">${syncBoxHTML()}</div></div>
   <div class="glass"><h4>📲 Install on this device</h4><div id="instbox">${installHTML()}</div></div>
   <div class="glass"><h4>Backup</h4><p>Your data is stored privately on this device${SY.on?' and in your Google Drive':''}. Export a backup file to keep a copy, or to move it into the online app.</p>
