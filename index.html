@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c16">
+<link rel="icon" href="data:,">
+<title>Barakah — Life Planner</title>
+<style>
+:root{
+  --bg:#06070d; --line:rgba(255,255,255,.10); --text:#f1f2f8; --muted:#9095ad; --dim:#5f6480;
+  --c:#7c5cff; --radius:20px;
+  --font:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --raise:0 1px 0 rgba(255,255,255,.14) inset,0 -1px 0 rgba(0,0,0,.5) inset,0 2px 0 rgba(0,0,0,.35),0 14px 30px -12px rgba(0,0,0,.75);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+input,textarea,select,button{font:inherit;color:inherit}
+::selection{background:rgba(124,92,255,.4)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+
+/* ===== ambient background ===== */
+.aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(100px);opacity:.42;animation:float 26s ease-in-out infinite alternate}
+.b1{width:620px;height:620px;background:var(--c);top:-200px;left:14%;transition:background 1.2s}
+.b2{width:500px;height:500px;background:#00d2ff;bottom:-200px;right:-80px;animation-delay:-8s;opacity:.2}
+.b3{width:400px;height:400px;background:#ff4fa3;top:42%;left:52%;animation-delay:-14s;opacity:.14}
+@keyframes float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(70px,40px) scale(1.12)}100%{transform:translate(-40px,90px) scale(.94)}}
+.floor{position:fixed;left:-20%;right:-20%;bottom:-10%;height:55%;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(140,120,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(140,120,255,.13) 1px,transparent 1px);
+  background-size:64px 64px;transform:perspective(600px) rotateX(62deg);transform-origin:bottom;
+  -webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent 75%);animation:scroll 12s linear infinite}
+@keyframes scroll{to{background-position:0 64px,0 0}}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.app{position:relative;z-index:2;display:grid;grid-template-columns:280px 1fr;height:100vh}
+
+/* ===== glossy 3D primitives ===== */
+.glass{
+  position:relative;border-radius:var(--radius);
+  background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.035) 45%,rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.11);
+  box-shadow:var(--raise);
+  backdrop-filter:blur(22px) saturate(1.3);
+}
+.glass::after{ /* gloss sheen on the top half */
+  content:"";position:absolute;inset:1px 1px 50% 1px;border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 60% 60%/calc(var(--radius) - 1px) calc(var(--radius) - 1px) 30% 30%;
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0));pointer-events:none}
+.tilt{transform-style:preserve-3d;transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s}
+.tilt .spec{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(380px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.16),transparent 45%)}
+.tilt:hover .spec{opacity:1}
+
+.tile{ /* 3D app-icon tile */
+  --s:46px;width:var(--s);height:var(--s);border-radius:calc(var(--s)*.3);display:grid;place-items:center;font-size:calc(var(--s)*.48);flex-shrink:0;position:relative;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--c) 75%,#fff) 0%,var(--c) 42%,color-mix(in srgb,var(--c) 55%,#000) 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -3px 6px rgba(0,0,0,.35) inset,0 6px 14px -4px color-mix(in srgb,var(--c) 70%,transparent),0 2px 0 color-mix(in srgb,var(--c) 40%,#000);
+  text-shadow:0 2px 3px rgba(0,0,0,.35)}
+.tile::after{content:"";position:absolute;left:8%;right:8%;top:4%;height:45%;border-radius:calc(var(--s)*.25) calc(var(--s)*.25) 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+
+/* ===== sidebar ===== */
+aside{border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(14,15,28,.75),rgba(8,9,18,.75));backdrop-filter:blur(30px);display:flex;flex-direction:column;padding:22px 16px;gap:8px;overflow-y:auto;box-shadow:10px 0 40px -20px rgba(0,0,0,.8)}
+.brand{display:flex;align-items:center;gap:13px;padding:4px 8px 20px}
+.logo{--c:#7c5cff;--s:44px;background:conic-gradient(from 210deg,#7c5cff,#00d2ff,#3ddc97,#ffb547,#ff4fa3,#7c5cff)!important;font-size:22px}
+.brand h1{font-size:20px;font-weight:700;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#b9bdd6);-webkit-background-clip:text;color:transparent}
+.brand p{font-size:11px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.navlabel{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.14em;padding:14px 10px 4px}
+.nav{
+  display:flex;align-items:center;gap:12px;padding:9px 12px 9px 9px;border-radius:15px;cursor:pointer;color:#cdd0e0;position:relative;font-size:14.5px;font-weight:500;
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 1px 0 rgba(255,255,255,.1) inset,0 -1px 0 rgba(0,0,0,.4) inset,0 3px 0 rgba(0,0,0,.4),0 8px 16px -8px rgba(0,0,0,.7);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s,background .25s,color .2s}
+.nav::after{content:"";position:absolute;left:1px;right:1px;top:1px;height:48%;border-radius:14px 14px 40% 40%/14px 14px 20% 20%;background:linear-gradient(180deg,rgba(255,255,255,.09),transparent);pointer-events:none}
+.nav:hover{transform:translateY(-2px);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 -1px 0 rgba(0,0,0,.4) inset,0 5px 0 rgba(0,0,0,.4),0 14px 22px -10px rgba(0,0,0,.8)}
+.nav:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(255,255,255,.1) inset,0 1px 0 rgba(0,0,0,.4),0 4px 8px -6px rgba(0,0,0,.7)}
+.nav.active{color:#fff;border-color:color-mix(in srgb,var(--c) 55%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,#1a1b2e),color-mix(in srgb,var(--c) 22%,#0d0e1a));
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 -2px 0 rgba(0,0,0,.35) inset,0 3px 0 color-mix(in srgb,var(--c) 35%,#000),0 12px 26px -8px color-mix(in srgb,var(--c) 75%,transparent)}
+.nav .tile{--s:32px;font-size:16px}
+.nav .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.nav .pct{font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;padding:2px 7px;border-radius:20px;background:rgba(0,0,0,.3);box-shadow:0 1px 2px rgba(0,0,0,.5) inset,0 1px 0 rgba(255,255,255,.08);color:#d6d8e6}
+.nav.dragover{outline:2px dashed var(--c);outline-offset:2px}
+.addsec{justify-content:center;color:var(--muted);border-style:dashed;margin-top:4px}
+.side-foot{margin-top:auto;padding-top:14px}
+
+/* ===== main ===== */
+main{overflow-y:auto;padding:34px 46px 70px;scroll-behavior:smooth}
+.view{animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:none}}
+
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px;flex-wrap:wrap}
+.hello{font-size:12.5px;color:var(--muted);letter-spacing:.16em;text-transform:uppercase}
+.hero h2{font-size:42px;font-weight:700;letter-spacing:-.035em;line-height:1.08;margin-top:8px;background:linear-gradient(180deg,#fff 30%,#a9adc8);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+.hero h2 em{font-style:normal;background:linear-gradient(90deg,#c3b3ff,#7fe3ff 55%,#9ff5c9);-webkit-background-clip:text;color:transparent}
+.dates{text-align:right;padding:14px 18px}
+.dates .g{font-size:15px;font-weight:600}
+.dates .h{font-size:13px;color:#e2cf8e;margin-top:4px}
+
+.overall{display:grid;grid-template-columns:auto 1fr;gap:32px;padding:28px 32px;margin-bottom:28px;align-items:center;overflow:hidden}
+.overall::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(640px 200px at 0% 0%,rgba(124,92,255,.25),transparent);pointer-events:none}
+.ostats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;position:relative}
+.ostat{padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.22);box-shadow:0 2px 6px rgba(0,0,0,.45) inset,0 1px 0 rgba(255,255,255,.06)}
+.ostat .v{font-size:23px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ostat .l{font-size:12px;color:var(--muted);margin-top:3px}
+.quote{grid-column:1/-1;font-size:14px;color:#d3d6e6;border-top:1px solid var(--line);padding-top:16px;font-style:italic;position:relative}
+.quote b{font-style:normal;color:var(--muted);font-weight:500;font-size:12.5px;margin-left:6px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px}
+.scard{padding:22px;cursor:pointer;overflow:hidden}
+.scard::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(420px 220px at 100% 0%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%);pointer-events:none}
+.scard:hover{border-color:color-mix(in srgb,var(--c) 55%,transparent);box-shadow:var(--raise),0 30px 60px -24px color-mix(in srgb,var(--c) 70%,transparent)}
+.scard .top{display:flex;justify-content:space-between;align-items:flex-start;position:relative;transform:translateZ(30px)}
+.scard .tile{--s:52px}
+.scard h3{font-size:19px;font-weight:650;margin-top:16px;position:relative;letter-spacing:-.01em;transform:translateZ(22px)}
+.scard .sub{font-size:13px;color:var(--muted);margin-top:4px;position:relative}
+.scard .mini{margin-top:16px;display:flex;flex-direction:column;gap:7px;position:relative;transform:translateZ(12px)}
+.scard .mini div{font-size:13px;color:#cfd2e2;display:flex;gap:8px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard .mini i{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#888,#333);flex-shrink:0}
+.scard .mini .ok i{background:radial-gradient(circle at 35% 30%,#fff,var(--c) 45%);box-shadow:0 0 8px var(--c)}
+.scard .mini .ok{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}
+.scard .mini .amt{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.week{display:flex;gap:4px;margin-top:14px;position:relative}
+.week span{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.07);box-shadow:0 1px 2px rgba(0,0,0,.5) inset}
+
+/* 3D ring */
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+.ring{--p:0;--c:#7c5cff;width:var(--s,64px);height:var(--s,64px);border-radius:50%;flex-shrink:0;
+  background:conic-gradient(from 0deg,color-mix(in srgb,var(--c) 60%,#fff),var(--c) calc(var(--p)*1%),rgba(255,255,255,.07) 0);
+  display:grid;place-items:center;position:relative;transition:--p 1s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 8px 22px -6px color-mix(in srgb,var(--c) 70%,transparent),0 3px 0 rgba(0,0,0,.4)}
+.ring::before{content:"";position:absolute;inset:var(--w,6px);border-radius:50%;background:radial-gradient(circle at 50% 30%,#1c1e30,#0a0b14 70%);box-shadow:0 3px 8px rgba(0,0,0,.7) inset,0 -1px 0 rgba(255,255,255,.07) inset}
+.ring::after{content:"";position:absolute;inset:2px 10% 50% 10%;border-radius:50% 50% 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.25),transparent);pointer-events:none}
+.ring b{position:relative;font-size:calc(var(--s,64px)*.24);font-weight:700;font-variant-numeric:tabular-nums;z-index:1;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+
+/* ===== section view ===== */
+.shead{display:flex;align-items:center;gap:20px;margin-bottom:26px;flex-wrap:wrap}
+.shead .tile{--s:72px;cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.shead .tile:hover{transform:scale(1.07) rotate(-5deg)}
+.shead .ttl{flex:1;min-width:220px}
+.shead h2{font-size:36px;font-weight:700;letter-spacing:-.03em;outline:none;border-radius:10px;padding:0 8px;margin-left:-8px;cursor:text;user-select:text;text-shadow:0 4px 14px rgba(0,0,0,.5)}
+.shead h2:focus{background:rgba(255,255,255,.07);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 60%,transparent)}
+.shead .meta{color:var(--muted);font-size:13.5px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:30px;font-size:12px;color:#dcdeec;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 2px 0 rgba(0,0,0,.35)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+
+.btn{position:relative;border:1px solid rgba(255,255,255,.12);padding:9px 16px;border-radius:13px;cursor:pointer;font-size:13.5px;font-weight:550;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));
+  box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 -1px 0 rgba(0,0,0,.35) inset,0 3px 0 rgba(0,0,0,.4),0 8px 16px -8px rgba(0,0,0,.7);
+  transition:transform .12s,box-shadow .12s,filter .15s}
+.btn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 1px 0 rgba(0,0,0,.4)}
+.btn.primary{border-color:transparent;color:#fff;font-weight:650;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 70%,#fff) 0%,var(--c) 48%,color-mix(in srgb,var(--c) 70%,#000) 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.25) inset,0 3px 0 color-mix(in srgb,var(--c) 45%,#000),0 10px 24px -8px var(--c)}
+.btn.danger:hover{color:#ff9aa8;background:linear-gradient(180deg,rgba(255,80,100,.3),rgba(255,80,100,.1))}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:22px}
+.sum{padding:18px 20px;overflow:hidden}
+.sum .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;position:relative}
+.sum .v{font-size:22px;font-weight:700;margin-top:7px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;position:relative;line-height:1.3}
+.sum .v small{display:block;font-size:13px;font-weight:550;color:#c9cbe0}
+
+/* glossy progress bar */
+.bar{flex:1;height:10px;border-radius:10px;background:rgba(0,0,0,.35);overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,.6) inset,0 1px 0 rgba(255,255,255,.07);position:relative}
+.bar>span{display:block;height:100%;border-radius:10px;position:relative;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000));
+  box-shadow:0 0 14px color-mix(in srgb,var(--c) 80%,transparent);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.bar>span::after{content:"";position:absolute;left:3px;right:3px;top:1px;height:40%;border-radius:10px;background:rgba(255,255,255,.45)}
+
+.items{display:flex;flex-direction:column;gap:12px}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:16px 18px;cursor:grab;--radius:17px;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s,opacity .2s}
+.item:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.2);box-shadow:var(--raise),0 20px 30px -18px color-mix(in srgb,var(--c) 60%,transparent)}
+.item.dragging{opacity:.35}
+.item.over{border-color:var(--c);transform:translateY(3px)}
+.item.done .t{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.3)}
+.check{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex-shrink:0;position:relative;transition:.2s;
+  background:radial-gradient(circle at 50% 35%,#20223a,#0b0c16);box-shadow:0 2px 5px rgba(0,0,0,.7) inset,0 1px 0 rgba(255,255,255,.12),0 0 0 1.5px rgba(255,255,255,.14)}
+.check:hover{box-shadow:0 2px 5px rgba(0,0,0,.7) inset,0 0 0 1.5px var(--c)}
+.check svg{width:15px;height:15px;opacity:0;transform:scale(.3);transition:.3s cubic-bezier(.3,1.7,.5,1);position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.done>.check,.check.on{background:radial-gradient(circle at 40% 30%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 60%,#000));
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 color-mix(in srgb,var(--c) 40%,#000),0 0 20px -2px var(--c)}
+.done>.check svg,.check.on svg{opacity:1;transform:none}
+.body{min-width:0}
+.t{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{display:flex;align-items:center;gap:12px;margin-top:10px}
+.val{font-size:13px;color:#e0e2ee;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+.val:hover{color:#fff;text-decoration:underline dotted}
+.acts{display:flex;gap:7px;align-items:center;opacity:.6;transition:.15s}
+.item:hover .acts{opacity:1}
+.ab{width:33px;height:33px;border-radius:11px;border:1px solid rgba(255,255,255,.1);display:grid;place-items:center;cursor:pointer;font-size:14px;color:#d5d7e6;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03));
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 2px 0 rgba(0,0,0,.45);transition:transform .1s,filter .15s}
+.ab:hover{filter:brightness(1.3);color:#fff}
+.ab:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(255,255,255,.1) inset}
+.ab.pm{font-weight:800;font-size:17px;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.ab.del:hover{color:#ff9aa8}
+
+.quickadd{display:flex;gap:10px;margin-top:16px;padding:9px 9px 9px 20px;align-items:center;--radius:17px}
+.quickadd input{flex:1;min-width:80px;background:transparent;border:0;outline:none;font-size:15px;padding:8px 0;user-select:text}
+.quickadd input.amt{flex:0 0 130px;background:rgba(0,0,0,.3);border-radius:10px;padding:8px 12px;box-shadow:0 2px 4px rgba(0,0,0,.5) inset}
+.quickadd input::placeholder{color:var(--dim)}
+.quickadd select{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:8px 10px;outline:none;cursor:pointer}
+.quickadd select option{background:#15172a}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .e{font-size:44px;margin-bottom:12px}
+
+/* ===== chart ===== */
+.chart{padding:20px 22px 14px;margin-bottom:22px;overflow:hidden}
+.chart h4{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600;position:relative;display:flex;justify-content:space-between}
+.chart h4 span{text-transform:none;letter-spacing:0;color:#cfd2e2}
+.chart svg{width:100%;height:auto;display:block;margin-top:10px;overflow:visible}
+.chart text{font-family:var(--font);fill:#9a9fb8;font-size:11px}
+.chart .bv{fill:#e6e8f3;font-weight:650;font-size:10.5px}
+.chart rect.b{transition:opacity .2s;cursor:pointer}
+.chart rect.b:hover{opacity:.85}
+
+.seg{display:inline-flex;padding:3px;border-radius:11px;background:rgba(0,0,0,.35);box-shadow:0 2px 4px rgba(0,0,0,.5) inset;gap:2px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:8px;cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+.seg button.on{color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 70%,#fff) -20%,var(--c) 50%,color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 2px 0 rgba(0,0,0,.4)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);position:relative}
+.legend span{display:flex;align-items:center;gap:7px}.legend i{width:12px;height:12px;border-radius:4px}
+.mtrack{padding:20px 22px;margin-bottom:22px}
+.mtrack h4{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600;position:relative;margin-bottom:14px}
+.mtrack h4 span{text-transform:none;letter-spacing:0}
+.mgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;position:relative}
+.mcell{border-radius:15px;padding:11px 11px 9px;text-align:center;border:1px solid rgba(255,255,255,.1);position:relative;
+  background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.03));
+  box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 -1px 0 rgba(0,0,0,.4) inset,0 4px 0 rgba(0,0,0,.4),0 10px 18px -10px rgba(0,0,0,.8);transition:transform .18s}
+.mcell:hover{transform:translateY(-3px)}
+.mcell.up{border-color:rgba(61,220,151,.55);box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 4px 0 rgba(0,0,0,.4),0 10px 22px -10px #3ddc97}
+.mcell.down{border-color:rgba(255,92,122,.55);box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 4px 0 rgba(0,0,0,.4),0 10px 22px -10px #ff5c7a}
+.mcell b{display:block;font-size:14px}
+.mcell small{display:block;font-size:11px;color:var(--muted);margin:2px 0 7px;font-variant-numeric:tabular-nums}
+.mcell input{width:100%;text-align:center;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:9px;padding:7px 4px;outline:none;font-size:13.5px;font-weight:600;box-shadow:0 2px 4px rgba(0,0,0,.5) inset;user-select:text;-moz-appearance:textfield}
+.mcell input::-webkit-inner-spin-button{display:none}
+.mcell input:focus{border-color:var(--c);box-shadow:0 2px 4px rgba(0,0,0,.5) inset,0 0 0 3px color-mix(in srgb,var(--c) 28%,transparent)}
+.mcell em{display:block;font-style:normal;font-size:11.5px;font-weight:650;margin-top:6px;font-variant-numeric:tabular-nums}
+.mcell.up em{color:#3ddc97}.mcell.down em{color:#ff8a9a}
+.flow{display:grid;grid-template-columns:1fr 44px 1fr 44px 1.25fr;gap:10px;align-items:stretch;margin-bottom:18px}
+.flow .sum{--k:#00c2ff;padding:20px 22px 18px;
+  background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--k) 34%,transparent),transparent 60%),
+    linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 55%,rgba(0,0,0,.18));
+  border:1px solid color-mix(in srgb,var(--k) 45%,rgba(255,255,255,.12));
+  box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 -2px 0 rgba(0,0,0,.35) inset,0 6px 0 rgba(0,0,0,.35),0 18px 34px -16px var(--k)}
+.flow .f1{--k:#4f8cff}.flow .f2{--k:#22d39a}.flow .f3{--k:#00d0ff}
+.flow .fh{display:flex;align-items:center;gap:12px;position:relative}
+.flow .fi{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:19px;position:relative;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--k) 100%,#fff 25%),color-mix(in srgb,var(--k) 70%,#000));
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -3px 6px rgba(0,0,0,.3) inset,0 4px 0 rgba(0,0,0,.3),0 8px 16px -6px var(--k)}
+.flow .fi::after{content:"";position:absolute;left:10%;right:10%;top:5%;height:45%;border-radius:9px 9px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,0))}
+.flow .sum .l{line-height:1.35}
+.flow .sum .v{font-size:clamp(20px,2.2vw,28px);white-space:nowrap;margin-top:14px;text-shadow:0 2px 12px color-mix(in srgb,var(--k) 55%,transparent)}
+.flow .sum .v i{font-style:normal;font-size:.55em;font-weight:600;opacity:.7;margin-right:5px;vertical-align:.18em}
+.flow .op{display:grid;place-items:center}
+.flow .op span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:#fff;
+  background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 0 rgba(0,0,0,.35),0 10px 18px -8px rgba(0,0,0,.8)}
+.flow .fx{font-size:12px;color:#b9c3d6;margin-top:8px;position:relative}
+.fstep{cursor:pointer}.fstep:hover{transform:translateY(-2px)}.fstep:hover .fx{color:#fff}
+.fbig .bar{height:12px}
+.fcline{padding:13px 18px;margin-bottom:16px;font-size:14px;color:#d6d8e6;--radius:14px}
+.fcline b{color:#fff}.fcline.up{border-color:rgba(61,220,151,.4)}.fcline.down{border-color:rgba(255,92,122,.4)}
+.mcell .vs{display:block;font-style:normal;font-size:10.5px;margin-top:3px;color:#c9d2e4;font-weight:600}
+.mcell.up .vs{color:#5ff0b4}.mcell.down .vs{color:#ff9aab}
+.mcell.up em,.mcell.down em{color:#fff;font-size:13px}
+/* month cards: each month its own glossy colour */
+.mcell{--mc:hsl(var(--h) 85% 60%);padding:0 0 12px;overflow:hidden;
+  background:radial-gradient(130% 70% at 50% 0%,hsl(var(--h) 80% 55% / .28),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 60%,rgba(0,0,0,.15));
+  border:1px solid hsl(var(--h) 70% 60% / .35)}
+.mcell b{margin:0 0 8px;padding:8px 0 7px;font-size:14.5px;letter-spacing:.02em;position:relative;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+  background:linear-gradient(180deg,hsl(var(--h) 85% 64%),hsl(var(--h) 75% 42%));box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.25) inset,0 3px 8px -3px hsl(var(--h) 80% 40%)}
+.mcell b::after{content:"";position:absolute;left:6%;right:6%;top:2px;height:45%;border-radius:10px 10px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0))}
+.mcell small,.mcell input,.mcell em,.mcell .vs,.mcell .plan{margin-left:11px;margin-right:11px;width:auto}
+.mcell small{min-height:15px;margin-top:0}.mcell small span{color:#fff;font-weight:650}
+.mcell input{display:block;width:calc(100% - 22px);font-size:14.5px;padding:8px 4px;border-color:hsl(var(--h) 60% 60% / .35)}
+.mcell input:focus{border-color:var(--mc);box-shadow:0 2px 4px rgba(0,0,0,.5) inset,0 0 0 3px hsl(var(--h) 85% 60% / .3)}
+.mcell .plan{margin-top:8px;font-size:11px;color:#aeb6c8}
+.mcell .plan span{display:inline-block;margin-left:3px;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11.5px;color:#fff;
+  background:hsl(var(--h) 70% 50% / .32);border:1px solid hsl(var(--h) 70% 65% / .45);box-shadow:0 1px 0 rgba(255,255,255,.2) inset}
+.mcell.next{box-shadow:0 0 0 2px var(--mc),0 4px 0 rgba(0,0,0,.4),0 14px 28px -10px var(--mc)}
+.mcell.up{border-color:rgba(61,220,151,.7)}.mcell.down{border-color:rgba(255,92,122,.7)}
+/* ===== sync chip ===== */
+.syncchip{font-size:12px;font-weight:600;padding:8px 12px;margin:0 0 10px;border-radius:12px;cursor:pointer;text-align:center;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--muted);transition:filter .15s}
+.syncchip:hover{filter:brightness(1.25)}.syncchip.ok{color:#5ff0b4;border-color:rgba(61,220,151,.35)}
+.syncchip.busy{color:#7fe3ff}.syncchip.warn{color:#ffd166;border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.1)}
+.syncchip.err{color:#ff8a9a;border-color:rgba(255,92,122,.45)}
+.ab.wide{display:flex;gap:10px;align-items:center;width:auto;height:auto;padding:11px 14px;justify-content:flex-start;font-size:14px;cursor:pointer}
+/* ===== debts (in Finance) ===== */
+.debts{padding:20px 22px;margin-bottom:18px}
+.debts h4{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600;position:relative;margin-bottom:14px}
+.debts h4 span{text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px;font-size:12px;opacity:.8}
+.dsum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative;margin-bottom:6px}
+.dsum>div{padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);box-shadow:0 2px 4px rgba(0,0,0,.4) inset}
+.dsum small{display:block;font-size:11.5px;color:var(--muted)}.dsum b{display:block;font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums}
+.dgrp{position:relative;margin:18px 0 10px;font-size:14px;font-weight:700}.dgrp span{font-weight:400;font-size:12.5px;color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;position:relative}
+.dcard{padding:14px 16px;border-radius:16px;position:relative;overflow:hidden;
+  background:radial-gradient(100% 80% at 0% 0%,hsl(var(--h) 80% 55% / .28),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 60%,rgba(0,0,0,.18));
+  border:1px solid hsl(var(--h) 70% 65% / .35);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 4px 0 rgba(0,0,0,.35),0 12px 24px -12px hsl(var(--h) 80% 50% / .7)}
+.dcard.clear{border-color:rgba(61,220,151,.7)}
+.dtop{display:flex;align-items:center;gap:12px}.dtop b{font-size:15px;display:block}.dtop small{font-size:12px;color:#c9cbe0}
+.ai.sm{width:38px;height:38px;font-size:19px;flex:none;display:grid;place-items:center;border-radius:12px;background:linear-gradient(160deg,hsl(var(--h) 80% 65%),hsl(var(--h) 70% 38%));box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 rgba(0,0,0,.3)}
+.dok{margin-left:auto;font-size:11.5px;font-weight:700;color:#5ff0b4;background:rgba(61,220,151,.15);padding:3px 9px;border-radius:99px}
+.dnums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 10px}
+.dnums small{display:block;font-size:11px;color:var(--muted)}.dnums b{font-size:14.5px;font-variant-numeric:tabular-nums}.dnums i{font-style:normal;font-size:11px;color:var(--dim)}
+.dcard .bar span{background:linear-gradient(90deg,#3ddc97,#7ff5c4)}
+@media (max-width:1000px){.dsum{grid-template-columns:repeat(2,1fr)}}
+/* ===== Islam: prayer times, fasting, month tracker ===== */
+.ptcard{padding:20px 22px;margin-bottom:16px;background:radial-gradient(120% 90% at 0% 0%,rgba(124,92,255,.35),transparent 60%),radial-gradient(90% 80% at 100% 100%,rgba(255,209,102,.14),transparent 60%),linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03))}
+.pthead{display:flex;align-items:flex-start;gap:14px;position:relative;margin-bottom:16px;flex-wrap:wrap}
+.pthead .hij{font-size:21px;font-weight:700;color:#ffe3a3;text-shadow:0 2px 14px rgba(255,209,102,.35)}
+.pthead .gdate{font-size:13px;color:#c9cbe0;margin-top:3px}
+.ptbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.btn.on{border-color:#3ddc97;color:#5ff0b4}
+.ptgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;position:relative}
+.ptc{text-align:center;padding:12px 6px 11px;border-radius:15px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 60%,rgba(0,0,0,.18));border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 4px 0 rgba(0,0,0,.35),0 10px 18px -10px rgba(0,0,0,.8)}
+.ptc span{font-size:20px;display:block}.ptc b{display:block;font-size:13px;margin-top:4px;color:#d9dbee}
+.ptc em{display:block;font-style:normal;font-size:17px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.ptc i{display:block;font-style:normal;font-size:11px;font-weight:700;margin-top:4px;color:#1b1030;background:#ffd166;border-radius:99px;padding:2px 6px;display:inline-block}
+.ptc.sr{opacity:.7}.ptc.sr em{font-size:15px}
+.ptc.nx{border-color:#ffd166;background:radial-gradient(120% 80% at 50% 0%,rgba(255,209,102,.4),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+  box-shadow:0 0 0 2px #ffd166,0 4px 0 rgba(0,0,0,.35),0 14px 28px -10px #ffd166}
+.ptnote{position:relative;margin-top:10px;font-size:12.5px;color:#ffe3a3}
+.fban{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:12px;border-radius:18px;position:relative;
+  background:linear-gradient(100deg,rgba(124,92,255,.42),rgba(255,209,102,.16));border:1px solid rgba(255,209,102,.45);
+  box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 5px 0 rgba(0,0,0,.3),0 16px 30px -14px #7c5cff}
+.fban.today{background:linear-gradient(100deg,rgba(255,209,102,.38),rgba(124,92,255,.3));box-shadow:0 0 0 2px rgba(255,209,102,.6),0 5px 0 rgba(0,0,0,.3),0 16px 30px -12px #ffd166}
+.fban .fe{font-size:26px;width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(160deg,#9b85ff,#4b2fd1);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 0 rgba(0,0,0,.3)}
+.fban b{display:block;font-size:15px}.fban small{display:block;font-size:12.5px;color:#e6e0ff;margin-top:3px}
+.dashfast{cursor:pointer;margin-bottom:18px}.dashfast .fban:last-child{margin-bottom:0}
+.whitecard{display:flex;align-items:center;gap:14px;padding:13px 18px;margin-bottom:18px}
+.whitecard .wd{font-size:24px;position:relative}.whitecard>div{position:relative}.whitecard b{font-size:14px;display:block}
+.whitecard small{display:block;margin-top:6px;font-size:12.5px;color:#c9cbe0}
+.wdd{display:inline-block;margin:0 4px 0 0;padding:3px 10px;border-radius:99px;font-weight:700;color:#3a2a00;background:linear-gradient(180deg,#fff6d8,#ffd166);box-shadow:0 1px 0 #fff inset,0 2px 0 rgba(0,0,0,.3)}
+.ptime{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:650;vertical-align:2px;color:#e6e0ff;
+  background:rgba(124,92,255,.25);border:1px solid rgba(155,133,255,.45);box-shadow:0 1px 0 rgba(255,255,255,.15) inset}
+.ptime.nx{color:#2a1a00;background:linear-gradient(180deg,#ffe9a8,#ffc94d);border-color:#ffd166}
+.ptime.late{color:#ffb0bd;background:rgba(255,92,122,.16);border-color:rgba(255,92,122,.4)}
+.ptime.fastc{color:#2a1a00;background:linear-gradient(180deg,#fff1c4,#ffd166);border-color:#ffd166}
+.item.pnext{border-color:rgba(255,209,102,.6);box-shadow:0 0 0 1px rgba(255,209,102,.5),0 14px 30px -16px #ffd166}
+.item.fastitem{background:linear-gradient(100deg,rgba(255,209,102,.12),rgba(124,92,255,.1))}
+.mtrk{padding:20px 22px;margin-top:22px}
+.imhead{display:flex;align-items:center;gap:14px;position:relative;margin-bottom:14px}.imhead>div{flex:1;text-align:center}
+.imhead h4{font-size:17px;font-weight:700}.imhead small{font-size:12.5px;color:var(--muted)}
+.msum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative;margin-bottom:14px}
+.msum>div{text-align:center;padding:12px 6px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);box-shadow:0 2px 4px rgba(0,0,0,.4) inset}
+.msum b{display:block;font-size:22px;color:#ffe3a3}.msum small{font-size:11.5px;color:var(--muted);line-height:1.35}
+.mwk,.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;position:relative}
+.mwk span{text-align:center;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.mday{min-height:78px;border-radius:13px;padding:7px 7px 6px;cursor:pointer;position:relative;transition:transform .15s;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 3px 0 rgba(0,0,0,.3)}
+.mday:hover{transform:translateY(-2px)}.mday.blank{visibility:hidden}.mday.fut{opacity:.4;cursor:default}.mday.fut:hover{transform:none}
+.mday.td{box-shadow:0 0 0 2px #fff,0 3px 0 rgba(0,0,0,.3)}
+.mday.white{background:linear-gradient(180deg,rgba(255,246,216,.26),rgba(255,209,102,.08));border-color:rgba(255,226,140,.7);box-shadow:0 0 14px -3px rgba(255,226,140,.6),0 3px 0 rgba(0,0,0,.3)}
+.mday.white.td{box-shadow:0 0 0 2px #fff,0 0 14px -3px rgba(255,226,140,.6)}
+.mday.all5{border-color:rgba(61,220,151,.6)}
+.md{display:flex;justify-content:space-between;align-items:baseline}.md b{font-size:14px}.md small{font-size:10.5px;color:#ffe3a3;opacity:.85}
+.pd{display:flex;gap:3px;margin:7px 0 5px}.pd i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.pd i.on{background:linear-gradient(180deg,#9b85ff,#6a4bff);box-shadow:0 0 6px #7c5cff}.mday.all5 .pd i.on{background:linear-gradient(180deg,#6ff5bd,#22c784);box-shadow:0 0 6px #3ddc97}
+.mf{display:flex;flex-wrap:wrap;gap:3px}.mf span{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:6px}
+.mf .fs{background:rgba(255,209,102,.25);color:#ffe3a3}.mf .sn{background:rgba(124,92,255,.3);color:#d8ceff}.mf .wt{background:rgba(255,255,255,.85);color:#3a2a00}
+.mleg{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted);position:relative}
+.mleg span{display:flex;align-items:center;gap:6px}.lg{width:16px;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.lg.on{background:#7c5cff}.lg.wt{height:12px;width:12px;border-radius:4px;background:#ffe9a8}.lg.a5{background:#3ddc97}
+.dchk{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.adjrow{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.adjrow small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}.adjrow input{padding:7px 6px;text-align:center}
+@media (max-width:1000px){.ptgrid{grid-template-columns:repeat(3,1fr)}.msum{grid-template-columns:repeat(2,1fr)}}
+/* ===== outdoor activity ===== */
+.actpick,.actcal,.acthist{padding:20px 22px;margin-bottom:18px}
+.actpick h4,.actcal h4,.acthist h4,.subhead{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600;position:relative;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.actpick h4 span,.subhead span{text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim)}
+.actpick h4 .btn{margin-left:auto;text-transform:none;letter-spacing:0}
+.btn.sm{padding:6px 12px;font-size:12.5px}
+.subhead{margin:6px 4px 12px}
+.actgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;position:relative}
+.abtn{--k:hsl(var(--h) 85% 58%);position:relative;overflow:hidden;cursor:pointer;color:#fff;font:inherit;text-align:center;padding:16px 8px 12px;border-radius:18px;
+  border:1px solid hsl(var(--h) 75% 62% / .5);
+  background:radial-gradient(120% 80% at 50% 0%,hsl(var(--h) 85% 58% / .45),transparent 70%),linear-gradient(170deg,rgba(255,255,255,.14),rgba(255,255,255,.03) 60%,rgba(0,0,0,.2));
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 -2px 0 rgba(0,0,0,.35) inset,0 5px 0 rgba(0,0,0,.38),0 14px 26px -14px var(--k);transition:transform .15s,box-shadow .15s}
+.abtn::after{content:"";position:absolute;left:6%;right:6%;top:2px;height:42%;border-radius:16px 16px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0));pointer-events:none}
+.abtn:hover{transform:translateY(-3px)}.abtn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 2px 0 rgba(0,0,0,.38)}
+.abtn .ai,.ai{width:54px;height:54px;margin:0 auto 9px;border-radius:16px;display:grid;place-items:center;font-size:27px;position:relative;
+  background:linear-gradient(160deg,hsl(var(--h) 90% 68%),hsl(var(--h) 75% 40%));
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 -3px 6px rgba(0,0,0,.3) inset,0 4px 0 rgba(0,0,0,.3),0 8px 16px -6px hsl(var(--h) 85% 50%)}
+.ai::after{content:"";position:absolute;left:10%;right:10%;top:5%;height:45%;border-radius:12px 12px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0))}
+.abtn b{display:block;font-size:14px}
+.abtn em{display:block;font-style:normal;font-size:11.5px;margin-top:4px;color:#c9d2e4}
+.abtn.did{border-color:#5ff0b4;box-shadow:0 0 0 2px #3ddc97,0 5px 0 rgba(0,0,0,.38),0 14px 26px -12px #3ddc97}
+.abtn.did em{color:#5ff0b4;font-weight:700}
+.actsum{grid-template-columns:repeat(4,1fr)}
+.actsum .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actsum .fx{font-size:12px;color:#b9c3d6;margin-top:6px;position:relative}
+.strip{display:grid;grid-template-columns:repeat(14,1fr);gap:8px;position:relative}
+.dd{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:16px;background:rgba(0,0,0,.28);box-shadow:0 2px 4px rgba(0,0,0,.5) inset;border:1px solid rgba(255,255,255,.05)}
+.dd.on{background:linear-gradient(160deg,hsl(var(--h) 85% 62%),hsl(var(--h) 75% 38%));box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 rgba(0,0,0,.35),0 6px 12px -6px hsl(var(--h) 85% 50%)}
+.dd.td{outline:2px solid #fff;outline-offset:2px}
+.hday{position:relative;margin-bottom:14px}
+.hd{font-size:13px;font-weight:700;color:#fff;margin:0 0 7px 2px}.hd span{color:#c9cbe0;font-weight:500}
+.hrow .hdt{font-size:12px;color:#b9c3d6;font-variant-numeric:tabular-nums}
+.hrow{display:grid;grid-template-columns:36px 120px 70px 1fr auto auto;gap:12px;align-items:center;padding:8px 10px;margin-bottom:6px;border-radius:13px;
+  background:linear-gradient(90deg,hsl(var(--h) 80% 50% / .2),rgba(0,0,0,.18));border:1px solid hsl(var(--h) 70% 60% / .25)}
+.ai.sm{width:34px;height:34px;font-size:17px;border-radius:10px;margin:0}
+.hrow b{font-size:14px}.hrow .hm{font-size:12.5px;color:#ffd166;font-weight:650}.hrow .hn{font-size:13px;color:#c9cbe0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow{display:grid;grid-template-columns:54px 1fr 110px auto;gap:8px;align-items:center;margin-bottom:8px}
+.trow input{padding:8px 10px}.trow .ti{text-align:center;font-size:18px}
+@media (max-width:1100px){.actsum{grid-template-columns:repeat(2,1fr)}}
+.logitem{align-items:start;cursor:default}
+.logitem .acts{opacity:1}
+.logsum{margin-top:8px;font-size:13px;color:var(--muted)}
+.logsum b{font-size:18px;color:#ffd166;font-variant-numeric:tabular-nums;margin-right:2px}
+.loglist{margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.logrow{display:grid;grid-template-columns:110px auto 1fr auto;gap:12px;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.25);box-shadow:0 2px 4px rgba(0,0,0,.45) inset;font-size:13px}
+.logrow .ld{color:var(--muted)}.logrow .la{color:#3ddc97;font-weight:650;font-variant-numeric:tabular-nums}.logrow .ln{color:#c9cbe0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ab.sm{width:24px;height:24px;font-size:11px;border-radius:7px}
+
+/* ===== month tabs (3D) ===== */
+.months{display:grid;grid-template-columns:repeat(12,minmax(64px,1fr));gap:9px;margin-bottom:20px;padding:6px 2px 10px;overflow-x:auto}
+.mtab{position:relative;border-radius:14px;padding:10px 6px 12px;text-align:center;cursor:pointer;border:1px solid rgba(255,255,255,.1);
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));
+  box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 -1px 0 rgba(0,0,0,.4) inset,0 4px 0 rgba(0,0,0,.45),0 10px 18px -10px rgba(0,0,0,.8);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s,background .2s}
+.mtab::after{content:"";position:absolute;left:2px;right:2px;top:1px;height:45%;border-radius:13px 13px 40% 40%/13px 13px 18% 18%;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent);pointer-events:none}
+.mtab:hover{transform:translateY(-3px)}
+.mtab:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 1px 0 rgba(0,0,0,.45)}
+.mtab b{display:block;font-size:14px;font-weight:700;letter-spacing:.02em}
+.mtab small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.mtab small.neg{color:#ff8a9a}
+.mtab i{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:3px;background:rgba(0,0,0,.4);overflow:hidden}
+.mtab i::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--mp,0%);background:var(--c);box-shadow:0 0 6px var(--c)}
+.mtab.active{border-color:color-mix(in srgb,var(--c) 60%,transparent);transform:translateY(-3px);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 70%,#fff) -30%,var(--c) 50%,color-mix(in srgb,var(--c) 60%,#000));
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.3) inset,0 4px 0 color-mix(in srgb,var(--c) 40%,#000),0 14px 26px -8px var(--c)}
+.mtab.active small{color:rgba(255,255,255,.85)}
+.mtab.active i::before{background:#fff}
+.mtab.now::before{content:"";position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#ffd166;box-shadow:0 0 10px #ffd166;z-index:2}
+
+.mpanel{padding:22px 24px;--radius:22px}
+.mhead{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;position:relative}
+.mhead h3{font-size:24px;font-weight:700;letter-spacing:-.02em;flex:1}
+.mnums{display:flex;gap:10px;flex-wrap:wrap}
+.mnum{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.25);box-shadow:0 2px 4px rgba(0,0,0,.5) inset,0 1px 0 rgba(255,255,255,.06);font-size:12px;color:var(--muted);cursor:default}
+.mnum b{display:block;font-size:16px;color:#fff;font-variant-numeric:tabular-nums}
+.mnum.click{cursor:pointer}.mnum.click:hover b{text-decoration:underline dotted}
+.prow{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;margin-bottom:8px;cursor:grab;position:relative;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.07);
+  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 2px 0 rgba(0,0,0,.35);transition:transform .15s,border-color .15s}
+.prow:hover{transform:translateX(3px);border-color:rgba(255,255,255,.16)}
+.prow.over{border-color:var(--c)}
+.prow .nm{font-size:15px;font-weight:550}
+.prow.paid .nm{color:var(--muted);text-decoration:line-through}
+.prow .am{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer}
+.prow .am:hover{text-decoration:underline dotted}
+.prow .acts{opacity:.5}.prow:hover .acts{opacity:1}
+.ptag{font-size:10.5px;padding:2px 8px;border-radius:20px;margin-left:8px;background:color-mix(in srgb,var(--tc) 25%,transparent);color:color-mix(in srgb,var(--tc) 60%,#fff);vertical-align:2px;font-weight:600}
+
+/* ===== modal ===== */
+.scrim{position:fixed;inset:0;background:rgba(3,4,10,.62);backdrop-filter:blur(10px);z-index:50;display:grid;place-items:center;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.modal{width:min(540px,92vw);max-height:88vh;overflow-y:auto;position:relative;
+  background:linear-gradient(170deg,rgba(40,42,66,.97),rgba(17,18,32,.98));border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:26px;
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 50px 100px -20px rgba(0,0,0,.85),0 0 80px -30px var(--c);animation:pop .35s cubic-bezier(.2,1.3,.3,1)}
+@keyframes pop{from{opacity:0;transform:perspective(800px) rotateX(12deg) scale(.92) translateY(20px)}}
+.modal h3{font-size:21px;font-weight:700;margin-bottom:18px;letter-spacing:-.01em}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.1em}
+.field input,.field textarea,.field select{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:11px 14px;outline:none;transition:.15s;user-select:text;box-shadow:0 2px 5px rgba(0,0,0,.45) inset}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--c);box-shadow:0 2px 5px rgba(0,0,0,.45) inset,0 0 0 3px color-mix(in srgb,var(--c) 28%,transparent)}
+.field select option{background:#15172a}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.mfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.emojis{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.emojis button{aspect-ratio:1;border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border-radius:10px;cursor:pointer;font-size:19px;transition:.12s;box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.emojis button:hover{transform:translateY(-2px) scale(1.08)}
+.emojis button.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 30%,transparent)}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.colors button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:.15s;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 rgba(0,0,0,.45)}
+.colors button.sel{border-color:#fff;transform:scale(1.14)}
+.toggle{display:flex;align-items:center;gap:12px;cursor:pointer;font-size:14px;color:#d6d8e6}
+.toggle input{display:none}
+.toggle .sw{width:46px;height:26px;border-radius:20px;background:rgba(0,0,0,.4);position:relative;transition:.2s;flex-shrink:0;box-shadow:0 2px 4px rgba(0,0,0,.6) inset}
+.toggle .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:linear-gradient(180deg,#fff,#c9cbe0);transition:.2s;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.toggle input:checked+.sw{background:var(--c)}
+.toggle input:checked+.sw::after{left:23px}
+.hint{font-size:12.5px;color:var(--dim);margin-top:6px}
+
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,rgba(44,46,72,.98),rgba(24,25,42,.98));border:1px solid rgba(255,255,255,.15);padding:12px 14px 12px 18px;border-radius:15px;display:flex;align-items:center;gap:14px;z-index:60;box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 24px 50px -10px rgba(0,0,0,.8);animation:tin .4s cubic-bezier(.2,1.3,.3,1);font-size:14px}
+@keyframes tin{from{opacity:0;transform:translate(-50%,24px) scale(.95)}}
+.toast button{background:none;border:0;color:#c3b3ff;font-weight:700;cursor:pointer;padding:4px 8px}
+
+.settings .glass{padding:24px;margin-bottom:18px}
+.settings h4{font-size:15px;font-weight:650;margin-bottom:4px;position:relative}
+.settings p{font-size:13px;color:var(--muted);margin-bottom:14px;position:relative}
+.confetti{position:fixed;pointer-events:none;z-index:70;width:8px;height:8px;border-radius:2px}
+/* ===== phone layout: section bar at the bottom, content full width ===== */
+@media (max-width:760px){
+ .app{grid-template-columns:1fr;grid-template-rows:1fr auto;height:100vh;height:100dvh}
+ main{order:1;padding:18px 14px 28px;min-width:0}
+ aside{order:2;flex-direction:row;align-items:stretch;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;border-right:0;border-top:1px solid var(--line);scrollbar-width:none}
+ aside::-webkit-scrollbar{display:none}
+ aside .brand,aside .navlabel,aside .addsec{display:none}
+ aside .nav{flex-direction:column;gap:4px;min-width:66px;flex:0 0 auto;padding:7px 6px;font-size:10.5px;text-align:center}
+ aside .nav .tile{--s:30px;font-size:15px}
+ aside .nav .nm{max-width:70px}aside .nav .pct{display:none}
+ .side-foot{margin:0;padding:0;display:flex}
+ .syncchip{position:fixed;top:10px;right:10px;z-index:30;margin:0;padding:5px 10px;font-size:11px;backdrop-filter:blur(12px);background:rgba(10,11,22,.8)}
+ .hero{margin-bottom:18px}.hero h2{font-size:27px}.dates{text-align:left}
+ .overall{grid-template-columns:1fr;justify-items:center;gap:18px;padding:20px}
+ .shead{gap:12px;margin-bottom:16px}.shead .tile{--s:52px}.shead h2{font-size:26px}.shead .ttl{min-width:0}
+ .item{gap:10px;padding:13px 12px}
+ .quickadd{flex-wrap:wrap;padding:9px}.quickadd input.amt{flex:1 1 90px}
+ .flow{grid-template-columns:1fr;gap:6px}.flow .op{height:30px}.flow .op span{width:30px;height:30px;font-size:17px}
+ .mgrid{grid-template-columns:repeat(2,1fr)}
+ .ptgrid{grid-template-columns:repeat(3,1fr);gap:7px}.ptc em{font-size:15px}
+ .ptcard,.mtrk,.debts,.actpick,.actcal,.acthist,.mpanel{padding:16px 13px}
+ .msum,.dsum{grid-template-columns:repeat(2,1fr)}
+ .mwk,.mcal{gap:4px}.mday{min-height:58px;padding:5px 4px 4px;border-radius:9px}.md b{font-size:12px}.md small{font-size:9px}
+ .pd{gap:2px;margin:5px 0 3px}.pd i{height:4px}.mf span{font-size:8px;padding:0 3px}
+ .dnums{grid-template-columns:repeat(3,1fr);gap:6px}.dnums b{font-size:13px}
+ .prow{grid-template-columns:auto 1fr auto;gap:8px;padding:10px}
+ .actgrid{grid-template-columns:repeat(4,1fr);gap:8px}
+ .fban{padding:12px}.fban .fe{width:38px;height:38px;font-size:20px}
+ .ptbtns{margin-left:0}.whitecard{flex-wrap:wrap}
+ .modal{width:94vw;padding:20px 16px}.adjrow{grid-template-columns:repeat(3,1fr)}
+ .toast{bottom:92px;width:max-content;max-width:92vw}
+}
+</style>
+</head>
+<body>
+<div class="aurora"><div class="blob b1" id="blob"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="floor"></div>
+<div class="grain"></div>
+<div class="app">
+  <aside id="side"></aside>
+  <main id="main"></main>
+</div>
+
+<script src="config.js"></script>
+<script>
+/* ================= data ================= */
+const KEY='barakah.v1', VER=5;
+const COLORS=['#7c5cff','#00c2ff','#3ddc97','#ffb547','#ff5c7a','#ff4fa3','#a3e635','#f97316','#2dd4bf','#94a3b8'];
+const EMOJIS=['🥗','🍎','💧','💰','💳','📉','🏦','🐖','📈','🕌','📿','📖','🤲','🌙','🏋️','🏃','🧘','🚴','❤️','🧠','📚','🎯','🗓️','✅','⭐','🔥','🌱','🏠','🚗','✈️','👨‍👩‍👧','💼','🛒','🎓','💡','🕋','☕','😴','🪙','🧾'];
+const QUOTES=[
+ ['Verily, with hardship comes ease.','Qur\'an 94:6'],
+ ['The most beloved deeds to Allah are those done consistently, even if small.','Sahih al-Bukhari'],
+ ['And He provides for him from where he does not expect.','Qur\'an 65:3'],
+ ['Take advantage of five before five: your youth, health, wealth, free time and life.','Hadith'],
+ ['Eat and drink, but be not excessive.','Qur\'an 7:31'],
+ ['The strong believer is better and more beloved to Allah than the weak believer.','Sahih Muslim'],
+ ['Allah does not burden a soul beyond that it can bear.','Qur\'an 2:286'],
+];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const C=(t,o={})=>({id:uid(),type:'check',title:t,note:'',done:false,...o});
+const P=(t,v,tg,unit,step,o={})=>({id:uid(),type:'progress',title:t,note:'',value:v,target:tg,unit,step,...o});
+const M=(t,v,tg,step,o={})=>({id:uid(),type:'money',title:t,note:'',value:v,target:tg,step,...o});
+const LOG=(t,o={})=>({id:uid(),type:'log',title:t,note:'For reference only · not added to savings automatically',cur:'INR',entries:[],...o});
+
+/* finance: a 12-month budget you fill in */
+function financePlan(){const y=new Date().getFullYear();return MON.map((m,k)=>({id:uid(),ym:y+'-'+String(k+1).padStart(2,'0'),label:m+' '+y,income:0,rows:[]}))}
+function addPolicies(m){return m}
+function financeSection(){return {id:uid(),name:'Finance',icon:'💰',color:'#ffb547',daily:false,kind:'plan',cur:'AED',
+  note:'Monthly budget · add your income and payments',months:financePlan(),debts:[],items:[]}}
+function debtSection(){return {id:uid(),name:'Debt Management',items:[]}} // retired: debts now live in Finance
+/* debts exactly as in the sheet: the 4 EMI/loan columns + the PERSONAL DEBTS table. Paid = rows ticked in the monthly plan. */
+const DEBT_SEED=[];
+const monthRanges=ks=>{const r=[];ks.forEach(k=>{const l=r.at(-1);if(l&&l[1]===k-1)l[1]=k;else r.push([k,k])});return r.map(([a,b])=>a===b?MON[a]:`${MON[a]}–${MON[b]}`).join(', ')};
+function debtInfo(s){return (s.debts||[]).map(d=>{const ks=[],amts=[],re=new RegExp(d.match||('^'+d.name),'i');let plan=0,paid=0;
+ s.months.forEach((m,k)=>m.rows.forEach(r=>{if(re.test(r.name)){plan+=+r.amount||0;if(r.paid)paid+=+r.amount||0;if(!ks.includes(k))ks.push(k);amts.push(+r.amount||0)}}));
+ const freq={};amts.forEach(a=>freq[a]=(freq[a]||0)+1);const mo=+Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||0;
+ return {...d,plan,paid,left:plan-paid,monthly:mo,when:monthRanges(ks),nMonths:ks.length,personal:d.owed!=null}})}
+function debtsHTML(s){if(!(s.debts||[]).length)return '';const D=debtInfo(s),L=D.filter(d=>!d.personal),P=D.filter(d=>d.personal),c=s.cur;
+ const tot=D.reduce((a,d)=>a+d.plan,0),pd=D.reduce((a,d)=>a+d.paid,0),pOwed=P.reduce((a,d)=>a+d.owed,0),pPaid=P.reduce((a,d)=>a+d.paid,0);
+ const card=d=>{const pct=d.plan?d.paid/d.plan*100:0,done=d.plan&&d.left<=0;
+   return `<div class="dcard ${done?'clear':''}" style="--h:${d.h}"><div class="dtop"><span class="ai sm">${d.icon}</span><div><b>${esc(d.name)}</b>
+     <small>${d.personal?`Owed ${money(d.owed,c)} · ${money(d.monthly,c)}/month`:`${money(d.monthly,c)}/month`} · ${esc(d.when)}</small></div>${done?'<span class="dok">✓ cleared</span>':''}</div>
+    <div class="dnums">${d.personal?`<div><small>Still owed</small><b style="color:#ffb0bd">${money(d.owed-d.paid,c)}</b></div><div><small>Paid in 2027</small><b style="color:#5ff0b4">${money(d.paid,c)}</b> <i>/ ${fmt(d.plan,c)}</i></div><div><small>Left after 2027 plan</small><b>${money(d.left27,c)}</b></div>`
+      :`<div><small>2027 payments</small><b>${money(d.plan,c)}</b></div><div><small>Paid</small><b style="color:#5ff0b4">${money(d.paid,c)}</b></div><div><small>Left to pay</small><b style="color:#ffb0bd">${money(d.left,c)}</b></div>`}</div>
+    <div class="bar"><span style="width:${d.personal?(d.paid/d.owed*100):pct}%"></span></div></div>`};
+ return `<div class="glass debts">${SPEC}<h4>Debts <span>paid amounts update when you tick payments in the months below</span></h4>
+  <div class="dsum"><div><small>Debt payments in 2027</small><b>${money(tot,c)}</b></div><div><small>Paid so far</small><b style="color:#5ff0b4">${money(pd,c)}</b></div><div><small>Left to pay in 2027</small><b style="color:#ffb0bd">${money(tot-pd,c)}</b></div><div><small>Personal debts still owed</small><b style="color:#ffd166">${money(pOwed-pPaid,c)}</b></div></div>
+  ${L.length?`<div class="dgrp">Loans & EMIs</div><div class="dgrid">${L.map(card).join('')}</div>`:''}
+  ${P.length?`<div class="dgrp">Personal debts <span>· total owed ${money(pOwed,c)} · ${money(P.reduce((a,d)=>a+d.left27,0),c)} left after 2027</span></div><div class="dgrid">${P.map(card).join('')}</div>`:''}</div>`}
+function savingsSection(){return {id:uid(),name:'Savings Account',icon:'🏦',color:'#00c2ff',daily:false,items:[
+  M('Savings goal',0,100000,1000,{cur:'AED',linked:true,note:'Your total savings'})],
+  chart:{title:'Savings balance — actual vs forecast',cur:'AED',goal:100000,start:0,actual:Array(12).fill(null),
+   points:MON.map((m,k)=>[m,Math.round(100000*(k+1)/12)])}}}
+
+function defaults(){
+ return {ver:VER,settings:{name:'',currency:'AED'},lastDay:today(),history:{},sections:[
+  {id:uid(),name:'Diet',icon:'🥗',color:'#3ddc97',daily:true,items:[
+    P('Drink water',0,8,'glasses',1,{note:'Aim for ~3 litres'}),P('Protein',0,120,'g',20),
+    C('No sugar / sweets today'),C('Vegetables with lunch & dinner'),C('Stop eating 3h before sleep')]},
+  financeSection(),
+  {id:uid(),name:'Islam',icon:'🕌',color:'#7c5cff',daily:true,islam:{},items:[
+    ...PRAYERS.map(([id,n])=>C(n,{prayer:id})),C('Fasting today',{fast:true}),P('Qur\'an reading',0,10,'pages',1),
+    C('Morning adhkar'),C('Evening adhkar'),C('Sadaqah — any amount')]},
+  savingsSection(),
+  {id:uid(),name:'Outdoor Activity',icon:'🏞️',color:'#ff4fa3',daily:false,activity:activityDefaults(),items:[]},
+ ]};
+}
+/* ---- outdoor activity log: kept forever, never reset ---- */
+const ACT_TYPES=[['Walking','🚶',203],['Jogging','🏃',340],['Sightseeing','🗺️',265],['Fishing','🎣',190],['Beach','🏖️',45],['Hill','⛰️',140],['Drive','🚗',0],['Gym','🏋️',290]];
+function activityDefaults(){return {types:ACT_TYPES.map(([name,icon,h])=>({id:uid(),name,icon,h})),log:[]}}
+let S, migrated=false;
+function load(){quiet++;try{loadInner()}finally{quiet--}}
+function loadInner(){
+ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(!S||!S.sections){S=defaults()}
+ S.history=S.history||{};S.settings=S.settings||{name:'',currency:'AED'};
+ if((S.ver||1)<VER){S.ver=VER;save()}
+ // Exercise → Outdoor Activity with a daily activity log (items kept)
+ S.sections.forEach(s=>{if(s.kind==='plan'||s.activity||!/^exercise$/i.test(s.name.trim()))return;
+   s.name='Outdoor Activity';if(s.icon==='🏋️')s.icon='🏞️';s.activity=activityDefaults();migrated=true;save()});
+ // Debt Management section retired: debts are listed in Finance from the sheet
+ {const n=S.sections.length;S.sections=S.sections.filter(s=>!(s.kind!=='plan'&&!s.islam&&!s.activity&&/^debt management$/i.test((s.name||'').trim())));if(S.sections.length!==n)save()}
+ // Islam: prayer times on each prayer, a fasting entry and a day-by-day log
+ S.sections.forEach(s=>{if(s.kind==='plan'||!s.items||!(s.islam||/islam|deen|salah|prayer/i.test(s.name)))return;
+   islamCfg(s);s.items.forEach(i=>{const p=PRAYERS.find(([,n])=>new RegExp('^'+n+'\\b','i').test(i.title.trim()));if(p&&i.type==='check'&&!i.prayer)i.prayer=p[0]});
+   if(!s.items.some(i=>i.fast)){const k=s.items.findIndex(i=>i.prayer==='isha');s.items.splice(k>=0?k+1:s.items.length,0,C('Fasting today',{fast:true}))}
+   save()});
+ // Outdoor Activity is a diary only: drop the old daily-goal items once
+ S.sections.forEach(s=>{if(!s.activity||s.activity.goalsGone)return;s.items=[];s.daily=false;s.activity.goalsGone=true;save()});
+ rollover();
+}
+let quiet=0;
+function save(){try{syncIslam()}catch(e){}if(!quiet){S.updated=Math.max(Date.now(),(+S.updated||0)+1);syncSoon()}localStorage.setItem(KEY,JSON.stringify(S))}
+function rollover(){
+ const t=today(); if(S.lastDay===t) return;quiet++;try{rollInner(t)}finally{quiet--}}
+function rollInner(t){
+ const log=S.history[S.lastDay]=S.history[S.lastDay]||{};
+ S.sections.forEach(s=>{ if(s.daily&&s.kind!=='plan'){ log[s.id]=stats(s).pct;
+   s.items.forEach(i=>{ if(i.type==='check') i.done=false; else i.value=0; }); }});
+ const keys=Object.keys(S.history).sort(); while(keys.length>60) delete S.history[keys.shift()];
+ S.lastDay=t; save();
+}
+
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const logTotal=i=>(i.entries||[]).reduce((a,e)=>a+(+e.amount||0),0);
+const isDone=i=>i.type==='log'?(i.entries||[]).length>0:i.type==='check'?!!i.done:(i.target>0&&i.value>=i.target);
+const ratio=i=>i.type==='log'?(isDone(i)?1:0):i.type==='check'?(i.done?1:0):(i.target>0?Math.min(1,i.value/i.target):0);
+const goalLogs=(s,cur)=>s.items.filter(i=>i.type==='log'&&curOf(i)===cur);
+const curOf=i=>i.cur||S.settings.currency||'';
+const isINR=c=>/^(INR|₹|Rs)/i.test(c||'');
+const fmt=(n,c)=>Number(n||0).toLocaleString(isINR(c)?'en-IN':'en-US',{maximumFractionDigits:2});
+const money=(n,c)=>{c=c??S.settings.currency;return (c?c+' ':'')+fmt(n,c)};
+const short=(n,c)=>{const a=Math.abs(n),s=n<0?'-':'';if(isINR(c)&&a>=1e5)return s+(a/1e5).toFixed(a>=1e6?1:2).replace(/\.?0+$/,'')+'L';if(a>=1e6)return s+(a/1e6).toFixed(1)+'M';if(a>=1000)return s+(a/1000).toFixed(a>=1e4?0:1).replace(/\.0$/,'')+'k';return s+a};
+const groupBy=(items,f)=>{const g={};items.forEach(i=>{const c=curOf(i);g[c]=(g[c]||0)+f(i)});return g};
+const showGroup=g=>Object.entries(g).map(([c,v])=>money(v,c)).join('<small>')+(Object.keys(g).length>1?'</small>':'');
+const find=id=>S.sections.find(s=>s.id===id);
+const planRows=s=>s.months.flatMap(m=>m.rows);
+const dayKey=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
+const lastDays=n=>{const r=[];for(let k=n-1;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);r.push(dayKey(d))}return r};
+function actDays(s){const set=new Set((s.activity?.log||[]).map(e=>e.date));return set}
+function stats(s){
+ if(s.activity){const set=actDays(s),wk=lastDays(7).filter(d=>set.has(d)).length;
+   return {pct:Math.round(wk/7*100),done:wk,total:7,act:true}}
+ if(s.kind==='plan'){const rows=planRows(s),tot=rows.reduce((a,r)=>a+(+r.amount||0),0),paid=rows.filter(r=>r.paid).reduce((a,r)=>a+(+r.amount||0),0);
+   return {pct:tot?Math.round(paid/tot*100):0,done:rows.filter(r=>r.paid).length,total:rows.length,tot,paid}}
+ const g=s.items.find(i=>i.linked),its=s.items.filter(i=>i.type!=='log'&&!(i.fast&&!i.done)),n=its.length;
+ return {pct:g?Math.round(ratio(g)*100):n?Math.round(its.reduce((a,i)=>a+ratio(i),0)/n*100):0,done:its.filter(isDone).length,total:n}
+}
+const pct=s=>stats(s).pct;
+const mOut=m=>m.rows.reduce((a,r)=>a+(+r.amount||0),0);
+const mPaid=m=>m.rows.filter(r=>r.paid).reduce((a,r)=>a+(+r.amount||0),0);
+const nowYM=()=>today().slice(0,7);
+function defaultMonth(s){const ym=nowYM();let k=s.months.findIndex(m=>m.ym===ym);if(k<0)k=s.months.findIndex(m=>(m.ym||'')>ym);return Math.max(0,k)}
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const SPEC='<div class="spec"></div>';
+let view='dash'; const monthSel={};
+
+/* ================= bar chart (glossy SVG) ================= */
+function barChart(points,{color,cur,goal,signed}={}){
+ const n=points.length,W=Math.max(600,n*70),H=210,pad=26,base=signed?H/2+10:H-24;
+ const vals=points.map(p=>p[1]),max=Math.max(goal||0,...vals.map(Math.abs),1);
+ const scale=(signed?(H/2-30):(H-60))/max,bw=Math.min(38,(W-pad*2)/n*.55),gid='g'+uid();
+ let out=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
+  <linearGradient id="${gid}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="1"/><stop offset="1" stop-color="${color}" stop-opacity=".35"/></linearGradient>
+  <linearGradient id="${gid}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c7a" stop-opacity=".4"/><stop offset="1" stop-color="#ff5c7a"/></linearGradient>
+  <linearGradient id="${gid}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="${gid}f" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="${color}" flood-opacity=".45"/></filter></defs>
+  <line x1="${pad}" x2="${W-pad}" y1="${base}" y2="${base}" stroke="rgba(255,255,255,.12)"/>`;
+ if(goal){const gy=base-goal*scale;out+=`<line x1="${pad}" x2="${W-pad}" y1="${gy}" y2="${gy}" stroke="#ffd166" stroke-dasharray="6 6" stroke-opacity=".8"/><text x="${W-pad}" y="${gy-6}" text-anchor="end" style="fill:#ffd166">Goal ${short(goal,cur)}</text>`}
+ points.forEach(([l,v],k)=>{const x=pad+(k+.5)*((W-pad*2)/n),h=Math.max(2,Math.abs(v)*scale),neg=v<0,y=neg?base:base-h;
+  out+=`<g><rect class="b" x="${x-bw/2}" y="${y}" width="${bw}" height="${h}" rx="7" fill="url(#${gid}${neg?'n':'p'})" filter="url(#${gid}f)"><title>${l}: ${money(v,cur)}</title></rect>
+   <rect x="${x-bw/2+3}" y="${y+2}" width="${bw*.42}" height="${Math.max(0,h-4)}" rx="5" fill="url(#${gid}s)" pointer-events="none"/>
+   <text class="bv" x="${x}" y="${neg?y+h+13:y-6}" text-anchor="middle">${short(v,cur)}</text>
+   <text x="${x}" y="${H-4}" text-anchor="middle">${l}</text></g>`});
+ return out+'</svg>';
+}
+
+/* ================= sidebar ================= */
+function renderSide(){
+ const nav=(id,ic,nm,c,p)=>`<div class="nav ${view===id?'active':''}" style="--c:${c}" data-go="${id}" ${id.length>6?`draggable="true" data-sid="${id}"`:''}>
+   <div class="tile">${ic}</div><div class="nm">${esc(nm)}</div>${p!=null?`<div class="pct">${p}%</div>`:''}</div>`;
+ $('#side').innerHTML=`
+  <div class="brand"><div class="tile logo">☾</div><div><h1>Barakah</h1><p>Life Planner</p></div></div>
+  ${nav('dash','✦','Dashboard','#7c5cff')}
+  <div class="navlabel">Sections</div>
+  ${S.sections.map(s=>nav(s.id,s.icon,s.name,s.color,pct(s))).join('')}
+  <div class="nav addsec" data-act="addSection">＋ New section</div>
+  <div class="side-foot">${syncChipHTML()}${nav('settings','⚙️','Settings','#64748b')}</div>`;
+ let dragId=null;
+ document.querySelectorAll('[data-sid]').forEach(el=>{
+  el.ondragstart=e=>{dragId=el.dataset.sid;e.dataTransfer.effectAllowed='move'};
+  el.ondragover=e=>{e.preventDefault();el.classList.add('dragover')};
+  el.ondragleave=()=>el.classList.remove('dragover');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('dragover');move(S.sections,dragId,el.dataset.sid);save();renderSide()};
+ });
+}
+function move(arr,fromId,toId){const f=arr.findIndex(x=>x.id===fromId),t=arr.findIndex(x=>x.id===toId);if(f<0||t<0||f===t)return;const [x]=arr.splice(f,1);arr.splice(t,0,x)}
+
+/* ================= dashboard ================= */
+function renderDash(){
+ const h=new Date().getHours();
+ const greet=h<5?'Peaceful night':h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ const g=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const hij=hijri(new Date(),islamSec()).text;
+ const st=S.sections.map(stats);
+ const overall=S.sections.length?Math.round(st.reduce((a,x)=>a+x.pct,0)/st.length):0;
+ const doneN=st.reduce((a,x)=>a+x.done,0),allN=st.reduce((a,x)=>a+x.total,0);
+ const finS=S.sections.find(s=>s.kind==='plan'),DI=finS?debtInfo(finS):[];
+ const debtLeftN=DI.reduce((a,d)=>a+Math.max(0,d.left),0);
+ const goalItem=S.sections.filter(s=>/sav/i.test(s.name)).flatMap(s=>s.items).find(i=>i.type==='money'&&isINR(i.cur));
+ const plan=S.sections.find(s=>s.kind==='plan');let pm=null;if(plan){pm=plan.months[defaultMonth(plan)]}
+ const q=QUOTES[new Date().getDate()%QUOTES.length];
+ const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return ymd(d)});
+ $('#main').innerHTML=`<div class="view">
+  <div class="hero"><div><div class="hello">${greet}${S.settings.name?', '+esc(S.settings.name):''}</div>
+    <h2>Build a life of <em>barakah</em>,<br>one small habit at a time.</h2></div>
+    <div class="glass dates"><div class="g">${g}</div><div class="h">☾ ${hij}</div></div></div>
+  ${islamSec()?(()=>{const b=fastBanner(islamSec(),true);return b?`<div class="dashfast" data-go="${islamSec().id}">${b}</div>`:''})():''}
+  <div class="glass overall tilt">${SPEC}
+    <div class="ring" style="--p:${overall};--s:124px;--w:11px;--c:#9b85ff"><b>${overall}%</b></div>
+    <div class="ostats">
+      <div class="ostat"><div class="v">${doneN}<span style="color:var(--dim);font-size:17px"> / ${allN}</span></div><div class="l">Goals & payments done</div></div>
+      ${DI.length?`<div class="ostat"><div class="v" style="color:#ff8a9a">${money(debtLeftN,finS.cur)}</div><div class="l">Debt payments left in 2027</div></div>`:''}
+      ${goalItem?`<div class="ostat"><div class="v" style="color:#7fe3ff">${money(goalItem.value,goalItem.cur)}</div><div class="l">of ${short(goalItem.target,goalItem.cur)} savings goal · ${Math.round(ratio(goalItem)*100)}%</div></div>`:''}
+      ${pm?`<div class="ostat"><div class="v" style="color:#ffd166">${money(mOut(pm)-mPaid(pm),plan.cur)}</div><div class="l">Still to pay · ${pm.label}</div></div>`:''}
+    </div>
+    <div class="quote">“${q[0]}” <b>— ${q[1]}</b></div>
+  </div>
+  <div class="grid">${S.sections.map(s=>{const x=stats(s);
+   let mini;
+   if(s.kind==='plan'){const m=s.months[defaultMonth(s)];mini=m?m.rows.slice(0,4).map(r=>`<div class="${r.paid?'ok':''}"><i></i>${esc(r.name)}<span class="amt">${short(r.amount,s.cur)}</span></div>`).join('')+(m.rows.length>4?`<div style="color:var(--dim)">+${m.rows.length-4} more in ${m.label}</div>`:''):''}
+   else if(s.activity){const L=[...s.activity.log].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
+     mini=L.length?L.map(e=>{const t=actType(s,e.type);return `<div class="ok"><i></i>${t.icon} ${esc(t.name)}<span class="amt">${fmtDay(e.date,true)}</span></div>`}).join(''):'<div style="color:var(--dim)">No activity logged yet</div>'}
+   else mini=s.items.slice(0,4).map(i=>`<div class="${isDone(i)?'ok':''}"><i></i>${esc(i.title)}</div>`).join('')+(s.items.length>4?`<div style="color:var(--dim)">+${s.items.length-4} more</div>`:'');
+   return `<div class="glass scard tilt" style="--c:${s.color}" data-go="${s.id}">${SPEC}
+    <div class="top"><div class="tile">${s.icon}</div><div class="ring" style="--p:${x.pct};--c:${s.color};--s:60px"><b>${x.pct}%</b></div></div>
+    <h3>${esc(s.name)}</h3><div class="sub">${x.act?`Active ${x.done} of last 7 days`:s.kind==='plan'?`${money(x.paid,s.cur)} of ${money(x.tot,s.cur)} paid · 2027`:`${x.done} of ${x.total} done${s.daily?' · resets daily':''}`}</div>
+    <div class="mini">${mini}</div>
+    ${s.daily?`<div class="week" title="Last 7 days">${days.map(dy=>{const v=s.activity?(actDays(s).has(dy)?100:null):dy===today()?x.pct:(S.history[dy]||{})[s.id];return `<span style="${v!=null?`background:color-mix(in srgb,${s.color} ${20+v*.8}%,transparent)`:''}"></span>`}).join('')}</div>`:''}
+   </div>`}).join('')}
+   <div class="glass scard tilt" style="--c:#8b90a8;display:grid;place-items:center;min-height:210px;border-style:dashed" data-act="addSection">${SPEC}<div style="text-align:center;color:var(--muted);position:relative"><div style="font-size:30px">＋</div>Add a life area</div></div>
+  </div></div>`;
+ setAccent('#7c5cff');
+}
+function setAccent(c){document.documentElement.style.setProperty('--c',c);$('#blob').style.background=c}
+
+/* ================= section header ================= */
+function headHTML(s,x,chips){
+ return `<div class="shead">
+    <div class="tile" data-act="editSection" title="Change icon & colour">${s.icon}</div>
+    <div class="ttl"><h2 contenteditable="true" spellcheck="false" id="secName" title="Click to rename">${esc(s.name)}</h2>
+      <div class="meta">${chips}</div></div>
+    <div class="ring" style="--p:${x.pct};--c:${s.color};--s:80px;--w:8px"><b>${x.pct}%</b></div>
+    <div class="tools">
+      <button class="btn" data-act="editSection">✎ Customize</button>
+      <button class="btn" data-act="resetSection">↺ Reset</button>
+      <button class="btn danger" data-act="delSection" title="Delete section">🗑</button>
+    </div></div>`;
+}
+function bindRename(s){
+ const nm=$('#secName');
+ nm.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nm.blur()}if(e.key==='Escape'){nm.textContent=s.name;nm.blur()}};
+ nm.onblur=()=>{const v=nm.textContent.trim();if(v&&v!==s.name){s.name=v;save();renderSide();toast('Renamed to “'+v+'”')}else nm.textContent=s.name};
+}
+
+/* ================= normal section ================= */
+/* ================= Islam: prayer times, Hijri dates, fasting ================= */
+const PRAYERS=[['fajr','Fajr'],['dhuhr','Dhuhr'],['asr','Asr'],['maghrib','Maghrib'],['isha','Isha']];
+const CITIES=[['Dubai',25.2048,55.2708],['Abu Dhabi',24.4539,54.3773],['Sharjah',25.3463,55.4209],['Ajman',25.4052,55.5136],['Umm Al Quwain',25.5647,55.5552],['Ras Al Khaimah',25.8007,55.9762],['Fujairah',25.1288,56.3265],['Al Ain',24.2075,55.7447]];
+const METHODS={uae:{n:'UAE Awqaf (18.2° / 18.2°)',f:18.2,i:18.2},mwl:{n:'Muslim World League (18° / 17°)',f:18,i:17},kar:{n:'Karachi (18° / 18°)',f:18,i:18},mak:{n:'Umm al-Qura, Makkah (18.5° / 90 min)',f:18.5,i:'90'},isna:{n:'ISNA, N. America (15° / 15°)',f:15,i:15}};
+const islamSec=()=>S.sections.find(s=>s.islam);
+function islamCfg(s){s.islam=s.islam||{};const c=s.islam;
+ if(c.lat==null)Object.assign(c,{city:'Dubai',lat:25.2048,lng:55.2708,method:'uae',asr:1,hijriAdj:0});
+ c.adj=c.adj||{fajr:0,sunrise:0,dhuhr:0,asr:0,maghrib:0,isha:0};c.log=c.log||{};c.notified=c.notified||{};return c}
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI,fixA=a=>(a%360+360)%360,fixH=h=>(h%24+24)%24;
+function sunPos(jd){const D=jd-2451545,g=fixA(357.529+0.98560028*D),q=fixA(280.459+0.98564736*D),L=fixA(q+1.915*Math.sin(rad(g))+0.020*Math.sin(rad(2*g))),e=23.439-0.00000036*D;
+ const RA=deg(Math.atan2(Math.cos(rad(e))*Math.sin(rad(L)),Math.cos(rad(L))))/15;
+ return {decl:deg(Math.asin(Math.sin(rad(e))*Math.sin(rad(L)))),eqt:q/15-fixH(RA)}}
+function prayerTimes(date,c){
+ const y=date.getFullYear(),m=date.getMonth()+1,d=date.getDate(),lat=+c.lat,lng=+c.lng,M=METHODS[c.method]||METHODS.uae;
+ const tz=-new Date(y,m-1,d,12).getTimezoneOffset()/60;
+ let Y=y,Mo=m;if(Mo<=2){Y--;Mo+=12}const A=Math.floor(Y/100),B=2-A+Math.floor(A/4);
+ const jd=Math.floor(365.25*(Y+4716))+Math.floor(30.6001*(Mo+1))+d+B-1524.5-lng/(15*24);
+ const mid=t=>fixH(12-sunPos(jd+t).eqt);
+ const angT=(ang,t,ccw)=>{const p=sunPos(jd+t),v=(-Math.sin(rad(ang))-Math.sin(rad(p.decl))*Math.sin(rad(lat)))/(Math.cos(rad(p.decl))*Math.cos(rad(lat)));
+   const T=deg(Math.acos(Math.max(-1,Math.min(1,v))))/15;return mid(t)+(ccw?-T:T)};
+ const asrT=(f,t)=>{const p=sunPos(jd+t);return angT(-deg(Math.atan(1/(f+Math.tan(rad(Math.abs(lat-p.decl)))))),t)};
+ const r={fajr:angT(M.f,5/24,1),sunrise:angT(0.833,6/24,1),dhuhr:mid(12/24),asr:asrT(+c.asr||1,13/24),maghrib:angT(0.833,18/24)};
+ r.isha=typeof M.i==='string'?r.maghrib+(+M.i)/60:angT(M.i,18/24);
+ const out={};Object.entries(r).forEach(([k,h])=>out[k]=h+tz-lng/15+((c.adj||{})[k]||0)/60);return out}
+const fmtT=h=>{let m=Math.round(fixH(h)*60)%1440,H=Math.floor(m/60),M=m%60;const ap=H<12?'am':'pm';H=H%12||12;return H+':'+String(M).padStart(2,'0')+' '+ap};
+function hijri(date,s){const c=s?islamCfg(s):{hijriAdj:0},d=new Date(date);d.setDate(d.getDate()+(+c.hijriAdj||0));
+ try{const p=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).formatToParts(d),g=t=>(p.find(x=>x.type===t)||{}).value||'';
+   return {day:+g('day'),month:g('month'),year:parseInt(g('year')),text:`${g('day')} ${g('month')} ${parseInt(g('year'))} AH`}}catch(e){return {day:0,month:'',year:0,text:''}}}
+/* Sunnah fasting days for a date ([] on days fasting is not allowed: Eid, days of Tashreeq) */
+function fastKinds(date,s){const h=hijri(date,s),w=date.getDay(),dh=/Dhu.?l.?Hijjah/i.test(h.month),k=[];
+ if((h.month==='Shawwal'&&h.day===1)||(dh&&h.day>=10&&h.day<=13))return [];
+ if(h.month==='Ramadan')return ['Ramadan'];
+ if(dh&&h.day===9)k.push('Day of Arafah');
+ if(/Muharram/i.test(h.month)&&(h.day===9||h.day===10))k.push(h.day===10?'Ashura':'Tasu‘a (9 Muharram)');
+ if(h.day>=13&&h.day<=15)k.push(`White day · ${h.day} ${h.month}`);
+ if(w===1)k.push('Monday sunnah fast');if(w===4)k.push('Thursday sunnah fast');return k}
+const isWhite=(date,s)=>{const h=hijri(date,s);return h.day>=13&&h.day<=15};
+function syncIslam(){(S.sections||[]).forEach(s=>{if(!s.islam||!s.items)return;const L=islamCfg(s).log,k=S.lastDay||today();
+ const p=PRAYERS.map(([id])=>{const i=s.items.find(x=>x.prayer===id);return i&&i.done?1:0}),fi=s.items.find(x=>x.fast),f=fi&&fi.done?1:0;
+ if(p.some(x=>x)||f||L[k])L[k]={p,f}})}
+let PT=null,islamMonth=null;
+function nextPrayer(pt){const h=new Date().getHours()+new Date().getMinutes()/60;const n=PRAYERS.find(([id])=>pt[id]>h);return n?{id:n[0],name:n[1],in:pt[n[0]]-h}:{id:'fajr',name:'Fajr (tomorrow)',in:pt.fajr+24-h}}
+const inTxt=h=>{const m=Math.round(h*60);return m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m} min`};
+function upcomingWhite(s){const r=[];const d=new Date();for(let k=0;k<32&&r.length<3;k++){const x=new Date(d);x.setDate(d.getDate()+k);if(isWhite(x,s)&&fastKinds(x,s).length)r.push(x)}return r}
+function fastBanner(s,compact){const t=new Date(),tm=new Date();tm.setDate(t.getDate()+1);const c=islamCfg(s),kt=fastKinds(t,s),km=fastKinds(tm,s),out=[];
+ const pt=prayerTimes(t,c),ptm=prayerTimes(tm,c);
+ if(kt.length)out.push(`<div class="fban today"><span class="fe">🌙</span><div><b>Today: ${kt.map(esc).join(' · ')}</b><small>${new Date().getHours()+new Date().getMinutes()/60<pt.maghrib?`Iftar at Maghrib ${fmtT(pt.maghrib)}`:'Fast for today has ended'}${compact?'':' · tick “Fasting today” below if you are fasting'}</small></div></div>`);
+ if(km.length)out.push(`<div class="fban"><span class="fe">⏰</span><div><b>Tomorrow: ${km.map(esc).join(' · ')}</b><small>Make the intention tonight · suhoor ends at Fajr ${fmtT(ptm.fajr)}</small></div></div>`);
+ return out.join('')}
+function islamHTML(s){const c=islamCfg(s),now=new Date(),pt=PT=prayerTimes(now,c),nx=nextPrayer(pt),h=hijri(now,s);
+ const wd=upcomingWhite(s);const perm='Notification' in window?Notification.permission:'unsupported';
+ const cells=[['fajr','Fajr','🌌'],['sunrise','Sunrise','🌅'],['dhuhr','Dhuhr','☀️'],['asr','Asr','🌤️'],['maghrib','Maghrib','🌇'],['isha','Isha','🌙']];
+ return `<div class="glass ptcard">${SPEC}
+  <div class="pthead"><div><div class="hij">☾ ${esc(h.text)}</div><div class="gdate">${now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>
+   <div class="ptbtns"><button class="btn sm" data-act="islamSet" title="Location & calculation">📍 ${esc(c.city||'Custom')} · ${esc((METHODS[c.method]||METHODS.uae).n.split(' (')[0])}</button>
+   <button class="btn sm ${perm==='granted'?'on':''}" data-act="notifyOn">${perm==='granted'?'🔔 Reminders on':'🔕 Turn on reminders'}</button></div></div>
+  <div class="ptgrid">${cells.map(([id,n,ic])=>`<div class="ptc ${nx.id===id?'nx':''} ${id==='sunrise'?'sr':''}"><span>${ic}</span><b>${n}</b><em>${fmtT(pt[id])}</em>${nx.id===id?`<i>in ${inTxt(nx.in)}</i>`:''}</div>`).join('')}</div>
+  ${nx.id==='fajr'&&nx.name.includes('tomorrow')?`<div class="ptnote">Next: Fajr tomorrow in ${inTxt(nx.in)}</div>`:''}
+ </div>
+ ${fastBanner(s)}
+ <div class="glass whitecard">${SPEC}<span class="wd">⚪</span><div><b>White days (Ayyām al-Bīḍ) — 13, 14, 15 of each Hijri month</b>
+   <small>${wd.length?'Next: '+wd.map(x=>`<span class="wdd">${x.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</span>`).join(' '):'—'}</small></div></div>`}
+function islamMonthHTML(s){const c=islamCfg(s),L=c.log,base=islamMonth||new Date(),y=base.getFullYear(),m=base.getMonth();
+ const first=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),lead=(first.getDay()+6)%7,td=today();
+ let prayed=0,possible=0,fasted=0,white=0,whiteF=0,mt=0,mtF=0;const cells=[];
+ for(let k=0;k<lead;k++)cells.push('<div class="mday blank"></div>');
+ for(let d=1;d<=nd;d++){const dt=new Date(y,m,d),key=ymd(dt),e=L[key]||{p:[0,0,0,0,0],f:0},fut=key>td,h=hijri(dt,s),wh=h.day>=13&&h.day<=15,w=dt.getDay(),mth=w===1||w===4,kinds=fastKinds(dt,s);
+  if(!fut){prayed+=e.p.reduce((a,x)=>a+x,0);possible+=5;if(e.f)fasted++;if(wh&&kinds.length){white++;if(e.f)whiteF++}if(mth&&kinds.length){mt++;if(e.f)mtF++}}
+  const n=e.p.reduce((a,x)=>a+x,0);
+  cells.push(`<div class="mday ${fut?'fut':''} ${key===td?'td':''} ${wh?'white':''} ${n===5?'all5':''}" ${fut?'':`data-act="iday" data-d="${key}"`} title="${dt.toDateString()} · ${esc(h.text)}${kinds.length?' · '+kinds.join(', '):''}">
+   <div class="md"><b>${d}</b><small>${h.day||''}</small></div>
+   <div class="pd">${e.p.map((x,j)=>`<i class="${x?'on':''}" title="${PRAYERS[j][1]}"></i>`).join('')}</div>
+   <div class="mf">${e.f?'<span class="fs">🌙 fasted</span>':kinds.length&&mth?`<span class="sn">${w===1?'Mon':'Thu'}</span>`:''}${wh?'<span class="wt">white</span>':''}</div></div>`)}
+ const label=first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),hs=hijri(first,s),he=hijri(new Date(y,m,nd),s);
+ return `<div class="glass mtrk">${SPEC}
+  <div class="imhead"><button class="ab" data-act="imon" data-d="-1">‹</button><div><h4>${label} tracker</h4><small>${esc(hs.month)}${hs.month!==he.month?' – '+esc(he.month):''} ${he.year||''} AH · tap a day to fill or correct it</small></div><button class="ab" data-act="imon" data-d="1">›</button></div>
+  <div class="msum">
+   <div><b>${possible?Math.round(prayed/possible*100):0}%</b><small>prayers prayed<br>${prayed} of ${possible}</small></div>
+   <div><b>${fasted}</b><small>day${fasted===1?'':'s'} fasted<br>this month</small></div>
+   <div><b>${whiteF}/${white}</b><small>white days<br>fasted so far</small></div>
+   <div><b>${mtF}/${mt}</b><small>Mon & Thu<br>fasted so far</small></div></div>
+  <div class="mwk">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')}</div>
+  <div class="mcal">${cells.join('')}</div>
+  <div class="mleg"><span><i class="lg on"></i>prayed</span><span><i class="lg"></i>missed</span><span><i class="lg wt"></i>white day</span><span>🌙 fasted</span><span><i class="lg a5"></i>all 5 prayers</span></div></div>`}
+function islamDayModal(s,key){const c=islamCfg(s),e=c.log[key]||{p:[0,0,0,0,0],f:0},dt=new Date(key+'T00:00'),k=fastKinds(dt,s);
+ modal(`<h3>${dt.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3><div class="hint">☾ ${esc(hijri(dt,s).text)}${k.length?' · '+k.map(esc).join(', '):''}</div>
+  <div class="dchk">${PRAYERS.map(([id,n],j)=>`<label class="toggle"><input type="checkbox" data-j="${j}" ${e.p[j]?'checked':''}><span class="sw"></span>${n}</label>`).join('')}
+  <label class="toggle" style="margin-top:6px"><input type="checkbox" id="dF" ${e.f?'checked':''}><span class="sw"></span>🌙 Fasted this day</label></div>`,
+ w=>{const p=[...w.querySelectorAll('[data-j]')].map(x=>x.checked?1:0),f=w.querySelector('#dF').checked?1:0;c.log[key]={p,f};
+   if(key===(S.lastDay||today())){PRAYERS.forEach(([id],j)=>{const i=s.items.find(x=>x.prayer===id);if(i)i.done=!!p[j]});const fi=s.items.find(x=>x.fast);if(fi)fi.done=!!f}
+   save();const y=$('#main').scrollTop;renderSection(s);renderSide();$('#main').scrollTop=y;toast('Day updated')},s.color)}
+function islamSetModal(s){const c=islamCfg(s);
+ const w=modal(`<h3>Prayer times — location & method</h3>
+  <div class="field"><label>City</label><select id="xC">${CITIES.map(([n])=>`<option ${n===c.city?'selected':''}>${n}</option>`).join('')}<option value="" ${CITIES.some(x=>x[0]===c.city)?'':'selected'}>Custom (enter coordinates)</option></select></div>
+  <div class="row"><div class="field"><label>Latitude</label><input id="xLa" type="number" step="0.0001" value="${c.lat}"></div><div class="field"><label>Longitude</label><input id="xLo" type="number" step="0.0001" value="${c.lng}"></div></div>
+  <div class="row"><div class="field"><label>Calculation method</label><select id="xM">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${k===c.method?'selected':''}>${v.n}</option>`).join('')}</select></div>
+  <div class="field"><label>Asr</label><select id="xA"><option value="1" ${+c.asr!==2?'selected':''}>Standard (Shafi‘i, Maliki, Hanbali)</option><option value="2" ${+c.asr===2?'selected':''}>Hanafi</option></select></div></div>
+  <div class="field"><label>Adjust minutes to match your mosque</label><div class="adjrow">${['fajr','sunrise','dhuhr','asr','maghrib','isha'].map(k=>`<div><small>${k[0].toUpperCase()+k.slice(1)}</small><input type="number" data-k="${k}" value="${c.adj[k]||0}"></div>`).join('')}</div></div>
+  <div class="field"><label>Hijri date correction (moon sighting)</label><select id="xH">${[-2,-1,0,1,2].map(v=>`<option value="${v}" ${v===(+c.hijriAdj||0)?'selected':''}>${v>0?'+':''}${v} day${Math.abs(v)===1?'':'s'}</option>`).join('')}</select></div>`,
+ w=>{const city=w.querySelector('#xC').value;Object.assign(c,{city:city||'Custom',lat:+w.querySelector('#xLa').value,lng:+w.querySelector('#xLo').value,method:w.querySelector('#xM').value,asr:+w.querySelector('#xA').value,hijriAdj:+w.querySelector('#xH').value});
+   w.querySelectorAll('[data-k]').forEach(x=>c.adj[x.dataset.k]=+x.value||0);save();renderSection(s);toast('Prayer times updated')},s.color);
+ w.querySelector('#xC').onchange=e=>{const x=CITIES.find(z=>z[0]===e.target.value);if(x){w.querySelector('#xLa').value=x[1];w.querySelector('#xLo').value=x[2]}}}
+/* desktop reminders: the evening before (after Maghrib) and on the morning of a sunnah fast */
+function notifyCheck(){const s=islamSec();if(!s||!('Notification' in window)||Notification.permission!=='granted')return;
+ const c=islamCfg(s),now=new Date(),pt=prayerTimes(now,c),h=now.getHours()+now.getMinutes()/60,tm=new Date();tm.setDate(now.getDate()+1);
+ const km=fastKinds(tm,s),kt=fastKinds(now,s),k1='eve'+ymd(tm),k2='day'+today();let ch=false;
+ try{
+ if(km.length&&h>=pt.maghrib&&!c.notified[k1]){new Notification('🌙 Fast tomorrow — '+km.join(' · '),{body:`Make the intention tonight. Suhoor ends at Fajr ${fmtT(prayerTimes(tm,c).fajr)}.`});c.notified[k1]=1;ch=true}
+ if(kt.length&&h<pt.maghrib&&!c.notified[k2]){new Notification('🌙 Today — '+kt.join(' · '),{body:`Sunnah fast today. Iftar at Maghrib ${fmtT(pt.maghrib)}.`});c.notified[k2]=1;ch=true}
+ }catch(e){}
+ if(ch){const ks=Object.keys(c.notified);ks.slice(0,Math.max(0,ks.length-20)).forEach(k=>delete c.notified[k]);save()}}
+
+/* ---- outdoor activity view ---- */
+const actType=(s,id)=>s.activity.types.find(t=>t.id===id)||{name:'Activity',icon:'✨',h:220};
+const fmtDay=(d,shortf)=>{if(d===today())return 'Today';const y=new Date();y.setDate(y.getDate()-1);if(d===dayKey(y))return 'Yesterday';
+ return new Date(d+'T00:00').toLocaleDateString(undefined,shortf?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+const durTxt=m=>!m?'':m>=60?`${Math.floor(m/60)}h${m%60?' '+m%60+'m':''}`:m+' min';
+function activityHTML(s){
+ const A=s.activity,L=[...A.log].sort((a,b)=>(b.date+b.t).localeCompare(a.date+a.t)),set=actDays(s);
+ const td=L.filter(e=>e.date===today()),mo=today().slice(0,7),mL=L.filter(e=>e.date.startsWith(mo));
+ const mDays=new Set(mL.map(e=>e.date)).size,mMin=mL.reduce((a,e)=>a+(+e.min||0),0);
+ let streak=0;{const d=new Date();if(!set.has(dayKey(d)))d.setDate(d.getDate()-1);while(set.has(dayKey(d))){streak++;d.setDate(d.getDate()-1)}}
+ const cnt={};mL.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
+ const fav=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+ const strip=lastDays(28).map(d=>{const es=L.filter(e=>e.date===d);const t=es[0]?actType(s,es[0].type):null;
+   return `<span class="dd ${es.length?'on':''} ${d===today()?'td':''}" style="${t?`--h:${t.h}`:''}" title="${fmtDay(d)}${es.length?': '+es.map(e=>actType(s,e.type).name).join(', '):''}">${t?t.icon:''}</span>`}).join('');
+ const groups={};L.slice(0,60).forEach(e=>(groups[e.date]=groups[e.date]||[]).push(e));
+ return `<div class="glass actpick">${SPEC}<h4>What did you do today? <span>tap to record</span><button class="btn sm" data-act="actTypes">✎ Edit activities</button></h4>
+   <div class="actgrid">${A.types.map(t=>{const n=td.filter(e=>e.type===t.id).length;
+     return `<button class="abtn ${n?'did':''}" style="--h:${t.h}" data-act="actLog" data-t="${t.id}"><span class="ai">${t.icon}</span><b>${esc(t.name)}</b>${n?`<em>✓ today${n>1?' ×'+n:''}</em>`:'<em>＋ log</em>'}</button>`}).join('')}</div></div>
+  <div class="summary actsum">
+   <div class="glass sum tilt">${SPEC}<div class="l">Today</div><div class="v">${td.length?td.map(e=>actType(s,e.type).icon).join(' '):'—'}</div><div class="fx">${td.length?`${td.length} activit${td.length>1?'ies':'y'}${td.reduce((a,e)=>a+(+e.min||0),0)?' · '+durTxt(td.reduce((a,e)=>a+(+e.min||0),0)):''}`:'nothing logged yet'}</div></div>
+   <div class="glass sum tilt">${SPEC}<div class="l">Streak</div><div class="v" style="color:#ffb347">🔥 ${streak} day${streak===1?'':'s'}</div><div class="fx">days in a row with activity</div></div>
+   <div class="glass sum tilt">${SPEC}<div class="l">This month</div><div class="v" style="color:#5ff0b4">${mDays} day${mDays===1?'':'s'}</div><div class="fx">${mL.length} activit${mL.length===1?'y':'ies'}${mMin?' · '+durTxt(mMin):''}</div></div>
+   <div class="glass sum tilt">${SPEC}<div class="l">Favourite this month</div><div class="v">${fav?actType(s,fav[0]).icon+' '+esc(actType(s,fav[0]).name):'—'}</div><div class="fx">${fav?fav[1]+(fav[1]>1?' times':' time')+' in '+MON[+mo.slice(5)-1]:'log a few to see'}</div></div>
+  </div>
+  <div class="glass actcal">${SPEC}<h4>Last 4 weeks</h4><div class="strip">${strip}</div></div>
+  <div class="glass acthist">${SPEC}<h4>Activity diary</h4>${L.length?Object.entries(groups).map(([d,es])=>`<div class="hday"><div class="hd">${(()=>{const full=new Date(d+'T00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),rel=fmtDay(d);return rel==='Today'||rel==='Yesterday'?`${rel} <span>· ${full}</span>`:full})()}</div>
+    ${es.map(e=>{const t=actType(s,e.type);return `<div class="hrow" style="--h:${t.h}"><span class="ai sm">${t.icon}</span><b>${esc(t.name)}</b><span class="hm">${durTxt(+e.min)}</span><span class="hn">${esc(e.note||'')}</span>
+      <button class="ab sm" data-act="actEdit" data-e="${e.id}" title="Edit">✎</button><button class="ab del sm" data-act="actDel" data-e="${e.id}" title="Remove">✕</button></div>`}).join('')}</div>`).join(''):'<div class="empty" style="padding:22px">Tap an activity above to start your diary.</div>'}</div>`;
+}
+function actEntryModal(s,e,isNew){const t=actType(s,e.type);
+ modal(`<h3>${t.icon} ${esc(t.name)}</h3>
+  <div class="field"><label>Activity</label><select id="aT">${s.activity.types.map(x=>`<option value="${x.id}" ${x.id===e.type?'selected':''}>${x.icon} ${esc(x.name)}</option>`).join('')}</select></div>
+  <div class="row"><div class="field"><label>Date</label><input id="aD" type="date" value="${e.date}" max="${today()}"></div>
+  <div class="field"><label>How long (minutes, optional)</label><input id="aM" type="number" min="0" value="${e.min||''}" placeholder="e.g. 45"></div></div>
+  <div class="field"><label>Note (optional)</label><input id="aN" value="${esc(e.note||'')}" placeholder="e.g. Jebel Jais with family, Corniche walk"></div>`,
+ w=>{Object.assign(e,{type:w.querySelector('#aT').value,date:w.querySelector('#aD').value||today(),min:+w.querySelector('#aM').value||0,note:w.querySelector('#aN').value.trim()});
+   if(isNew)s.activity.log.push(e);save();const y=$('#main').scrollTop;renderSection(s);renderSide();$('#main').scrollTop=y;
+   toast(actType(s,e.type).name+' recorded'+(e.date===today()?' for today':''));if(isNew){const r=$('#main').getBoundingClientRect();confetti(r.left+r.width/2,r.top+140,`hsl(${actType(s,e.type).h} 85% 60%)`)}},s.color);
+ setTimeout(()=>document.querySelector('#aM')?.focus(),50)}
+function actTypesModal(s){const T=s.activity.types.map(t=>({...t}));
+ const rowH=t=>`<div class="trow" data-tid="${t.id}"><input class="ti" value="${esc(t.icon)}" maxlength="4"><input class="tn" value="${esc(t.name)}"><input class="th" type="range" min="0" max="359" value="${t.h}" title="Colour"><button class="ab del sm" data-rm title="Remove">✕</button></div>`;
+ const w=modal(`<h3>Edit activities</h3><div class="hint">Rename, change the emoji or colour, remove, or add your own. Past diary entries are kept.</div>
+  <div id="tl">${T.map(rowH).join('')}</div><button class="btn" id="tAdd" style="margin-top:10px">＋ Add activity</button>`,
+ w=>{const rows=[...w.querySelectorAll('.trow')].map(r=>({id:r.dataset.tid,icon:r.querySelector('.ti').value.trim()||'✨',name:r.querySelector('.tn').value.trim(),h:+r.querySelector('.th').value})).filter(t=>t.name);
+   if(!rows.length)return false;s.activity.types=rows;save();renderSection(s);toast('Activities saved')},s.color);
+ w.addEventListener('click',e=>{if(e.target.matches('[data-rm]'))e.target.closest('.trow').remove();
+   if(e.target.id==='tAdd'){w.querySelector('#tl').insertAdjacentHTML('beforeend',rowH({id:uid(),icon:'✨',name:'',h:Math.floor(Math.random()*360)}));w.querySelector('.trow:last-child .tn').focus()}});
+}
+function renderSection(s){
+ const x=stats(s);
+ const mon=s.items.filter(i=>i.type==='money');
+ const isDebt=/debt|loan/i.test(s.name);
+ setAccent(s.color);
+ const val=groupBy(mon,i=>+i.value||0),tgt=groupBy(mon,i=>+i.target||0),gap={};Object.keys(tgt).forEach(c=>gap[c]=Math.max(0,tgt[c]-(val[c]||0)));
+ const totV=mon.reduce((a,i)=>a+ratio(i)*1,0);
+ $('#main').innerHTML=`<div class="view" style="--c:${s.color}">
+  ${headHTML(s,x,x.act?`<span class="chip">Active ${x.done} of last 7 days</span><span class="chip">📒 Every activity is kept</span>`:`<span class="chip">${x.done} / ${x.total} done</span>${s.daily?'<span class="chip">↻ Resets daily</span>':''}`)}
+  ${s.activity?activityHTML(s):''}
+  ${s.islam?islamHTML(s):(PT=null,'')}
+  ${mon.length&&!(s.chart&&s.chart.actual)?`<div class="summary">
+    <div class="glass sum tilt">${SPEC}<div class="l">${isDebt?'Paid off':'Saved / paid'}</div><div class="v">${showGroup(val)}</div></div>
+    <div class="glass sum tilt">${SPEC}<div class="l">${isDebt?'Total owed':'Targets'}</div><div class="v">${showGroup(tgt)}</div></div>
+    <div class="glass sum tilt">${SPEC}<div class="l">${isDebt?'Remaining':'Still to go'}</div><div class="v" style="color:${isDebt?'#ff8a9a':'#7fe3ff'}">${showGroup(gap)}</div>
+      <div class="bar" style="margin-top:12px"><span style="width:${mon.length?totV/mon.length*100:0}%"></span></div></div>
+  </div>`:''}
+  ${s.chart?(s.chart.actual?trackerHTML(s):`<div class="glass chart">${SPEC}<h4>${esc(s.chart.title)}<span>Dec 2027: ${money(s.chart.points.at(-1)[1],s.chart.cur)}</span></h4>${barChart(s.chart.points,{color:s.color,cur:s.chart.cur,goal:s.chart.goal})}</div>`):''}
+  ${s.activity?'':`<div class="items" id="items">${s.items.length?s.items.map(itemHTML).join(''):`<div class="empty"><div class="e">${s.icon}</div>No items yet — add your first one below.</div>`}</div>
+  <div class="glass quickadd">
+    <input id="qa" placeholder="Add a new item to ${esc(s.name)}…  (press Enter)" autocomplete="off">
+    <select id="qt"><option value="check">✓ Checkbox</option><option value="progress">▮ Progress</option><option value="money">💰 Money</option></select>
+    <button class="btn primary" data-act="quickAdd">Add</button>
+    <button class="btn" data-act="addItem" title="Add with details">⋯</button>
+  </div>`}
+  ${s.islam?islamMonthHTML(s):''}</div>`;
+ bindRename(s);
+ document.querySelectorAll('.mcell input').forEach(inp=>{
+  inp.onchange=()=>{const k=+inp.dataset.k,v=inp.value.trim();s.chart.actual[k]=v===''?null:+v;syncGoal(s);save();
+    const y=$('#main').scrollTop;renderSection(s);renderSide();$('#main').scrollTop=y;
+    const nx=document.querySelector(`.mcell input[data-k="${k+1}"]`);if(nx&&v!=='')nx.focus();
+    if(v!=='')toast(MON[k]+' saving recorded')};
+  inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()};
+ });
+ if(!$('#qa'))return;
+ $('#qa').onkeydown=e=>{if(e.key==='Enter')act('quickAdd')};
+ $('#qt').value=mon.length>s.items.length/2?'money':'check';
+ bindDrag('.item','iid',s.items,()=>renderSection(s));
+}
+/* ---- monthly actual vs forecast savings ---- */
+function forecastMonthly(c){return c.points.map((p,k)=>p[1]-(k?c.points[k-1][1]:c.start))}
+function syncGoal(s){const c=s.chart,g=s.items.find(i=>i.linked);if(!g||!c||!c.actual)return;
+ g.value=c.start+c.actual.reduce((a,v)=>a+(v||0),0)}
+/* withdrawals per 2027 month (index 0-11); anything before 2027 goes into "pre" */
+function logsByMonth(s,cur){const m=Array(12).fill(0);let pre=0;
+ goalLogs(s,cur).forEach(i=>(i.entries||[]).forEach(e=>{const y=+(e.date||'').slice(0,4),k=+(e.date||'').slice(5,7)-1;
+   if(y<2027)pre+=+e.amount||0;else if(y===2027&&k>=0)m[k]+=+e.amount||0;else m[11]+=+e.amount||0}));
+ return {m,pre}}
+function compareChart(labels,fc,ac,{color,cur,goal}){
+ const n=labels.length,W=Math.max(700,n*76),H=230,pad=26,base=H-24;
+ const max=Math.max(goal||0,...fc.map(Math.abs),...ac.filter(v=>v!=null).map(Math.abs),1),scale=(H-64)/max;
+ const slot=(W-pad*2)/n,bw=Math.min(24,slot*.32),gid='c'+uid();
+ let o=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
+  <linearGradient id="${gid}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".4"/></linearGradient>
+  <linearGradient id="${gid}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset="1" stop-color="#3ddc97" stop-opacity=".4"/></linearGradient>
+  <linearGradient id="${gid}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c7a"/><stop offset="1" stop-color="#ff5c7a" stop-opacity=".4"/></linearGradient>
+  <linearGradient id="${gid}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="${gid}f" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="${color}" flood-opacity=".45"/></filter></defs>
+  <line x1="${pad}" x2="${W-pad}" y1="${base}" y2="${base}" stroke="rgba(255,255,255,.12)"/>`;
+ if(goal){const gy=base-goal*scale;o+=`<line x1="${pad}" x2="${W-pad}" y1="${gy}" y2="${gy}" stroke="#ffd166" stroke-dasharray="6 6" stroke-opacity=".8"/><text x="${W-pad}" y="${gy-6}" text-anchor="end" style="fill:#ffd166">Goal ${short(goal,cur)}</text>`}
+ labels.forEach((l,k)=>{const x=pad+(k+.5)*slot,f=fc[k],a=ac[k];
+  const fh=Math.max(2,Math.abs(f)*scale);
+  o+=`<rect x="${x-bw-2}" y="${base-fh}" width="${bw}" height="${fh}" rx="6" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 3"><title>${l} forecast: ${money(f,cur)}</title></rect>
+   <text class="bv" x="${x-bw/2-2}" y="${base-fh-6}" text-anchor="middle" style="fill:#9a9fb8">${short(f,cur)}</text>`;
+  if(a!=null){const ah=Math.max(2,Math.abs(a)*scale),g=a>=f?'w':'l';
+   o+=`<rect x="${x+2}" y="${base-ah}" width="${bw}" height="${ah}" rx="6" fill="url(#${gid}${g})" filter="url(#${gid}f)"><title>${l} actual: ${money(a,cur)}</title></rect>
+    <rect x="${x+4}" y="${base-ah+2}" width="${bw*.42}" height="${Math.max(0,ah-4)}" rx="4" fill="url(#${gid}s)"/>
+    <text class="bv" x="${x+2+bw/2}" y="${base-ah-6}" text-anchor="middle">${short(a,cur)}</text>`}
+  o+=`<text x="${x}" y="${H-4}" text-anchor="middle">${l}</text>`});
+ return o+'</svg>';
+}
+function trackerHTML(s){
+ const c=s.chart,cur=c.cur,fm=forecastMonthly(c),labels=c.points.map(p=>p[0]);
+ // total in hand = what you had on 1 Jan + every month's saving you typed in (withdrawals are reference only)
+ let last=-1;c.actual.forEach((v,k)=>{if(v!=null)last=k});
+ const closeA=k=>c.start+c.actual.slice(0,k+1).reduce((a,x)=>a+(x||0),0);
+ const actBal=c.actual.map((v,k)=>k<=last?closeA(k):null);
+ const acTo=c.actual.reduce((a,v)=>a+(v||0),0),now=c.start+acTo,need=Math.max(0,c.goal-now);
+ const fcNow=last>=0?c.points[last][1]:c.start,diff=now-fcNow;
+ const mode=c.view||'balance';
+ const chart=mode==='monthly'?compareChart(labels,fm,c.actual,{color:s.color,cur})
+   :compareChart(['Start',...labels],[c.start,...c.points.map(p=>p[1])],[c.start,...actBal],{color:s.color,cur,goal:c.goal});
+ const big=n=>`<i>${esc(cur)}</i>${fmt(n,cur)}`;
+ return `<div class="flow">
+   <div class="glass sum tilt fstep f1" data-act="editStart" title="Click to change">${SPEC}<div class="fh"><div class="fi">👛</div><div class="l">In hand on<br>1 Jan 2027</div></div><div class="v">${big(c.start)}</div><div class="fx">your starting savings · click to change</div></div>
+   <div class="op"><span>+</span></div>
+   <div class="glass sum tilt f2">${SPEC}<div class="fh"><div class="fi">📈</div><div class="l">Saved in<br>2027 so far</div></div><div class="v" style="color:#5ff0b4">${big(acTo)}</div><div class="fx">${last>=0?`${last+1} month${last?'s':''} entered (Jan–${labels[last]})`:'nothing entered yet'}</div></div>
+   <div class="op"><span>=</span></div>
+   <div class="glass sum tilt fbig f3">${SPEC}<div class="fh"><div class="fi">🎯</div><div class="l">Total savings<br>now</div></div><div class="v" style="color:#8eeaff">${big(now)}</div>
+     <div class="bar" style="margin-top:10px"><span style="width:${Math.min(100,now/c.goal*100)}%"></span></div><div class="fx">${Math.round(now/c.goal*100)}% of ${short(c.goal,cur)} goal · ${money(need,cur)} still needed</div></div>
+ </div>
+ ${last>=0?`<div class="glass fcline ${diff>=0?'up':'down'}">${diff>=0?'▲':'▼'} By end of ${labels[last]} the forecast was <b>${money(fcNow,cur)}</b> — you have <b>${money(now,cur)}</b>, so you are <b>${money(Math.abs(diff),cur)} ${diff>=0?'ahead':'behind'}</b>.</div>`:''}
+ <div class="glass mtrack"><h4>Type how much you saved each month <span>(${esc(cur)} · everything together)</span></h4>
+  <div class="mgrid">${labels.map((l,k)=>{const a=c.actual[k],open=k<=last+1?(k?closeA(k-1):c.start):null,d=a==null?null:a-fm[k];
+   return `<div class="mcell ${a!=null?(d>=0?'up':'down'):''} ${k===last+1?'next':''}" style="--h:${(k*30+190)%360}">
+    <b>${l}</b>
+    <small>${open!=null?`starts at <span>${short(open,cur)}</span>`:'&nbsp;'}</small>
+    <input type="number" data-k="${k}" value="${a??''}" placeholder="+ saved">
+    ${a!=null?`<em>Total ${short(closeA(k),cur)}</em><i class="vs">${d>=0?'▲ +':'▼ '}${short(d,cur)} vs plan</i>`
+     :`<div class="plan">plan <span>${fm[k]<0?'−':'+'}${short(Math.abs(fm[k]),cur)}</span></div>`}</div>`}).join('')}</div></div>
+ <div class="glass chart">${SPEC}
+  <h4>${mode==='monthly'?'Saved each month — you vs plan':'Total savings — you vs plan'}
+   <span class="seg"><button class="${mode==='balance'?'on':''}" data-act="chartView" data-v="balance">Total</button><button class="${mode==='monthly'?'on':''}" data-act="chartView" data-v="monthly">Each month</button></span></h4>
+  <div class="legend"><span><i style="background:rgba(255,255,255,.12);border:1px dashed rgba(255,255,255,.5)"></i>Plan (your forecast sheet)</span><span><i style="background:#3ddc97"></i>You — on or above plan</span><span><i style="background:#ff5c7a"></i>You — below plan</span></div>
+  ${chart}</div>`;
+}
+function itemHTML(i){
+ const d=isDone(i);
+ if(i.type==='log'){const es=[...(i.entries||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')),c=curOf(i);
+  const fd=x=>{try{return new Date(x+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch(e){return x}};
+  return `<div class="glass item logitem" draggable="true" data-iid="${i.id}">
+   <div class="tile" style="--s:34px;font-size:16px">💸</div>
+   <div class="body"><div class="t">${esc(i.title)}</div><div class="n">${esc(i.note||'')}</div>
+    <div class="logsum"><b>${money(logTotal(i),c)}</b> withdrawn · ${es.length} ${es.length===1?'entry':'entries'}</div>
+    ${es.length?`<div class="loglist">${es.map(e=>`<div class="logrow"><span class="ld">${esc(fd(e.date))}</span><span class="la">+${money(e.amount,c)}</span><span class="ln">${esc(e.note||'')}</span><button class="ab del sm" data-act="logDel" data-id="${i.id}" data-e="${e.id}" title="Remove entry">✕</button></div>`).join('')}</div>`:''}</div>
+   <div class="acts"><button class="btn primary" data-act="logAdd" data-id="${i.id}">＋ Add withdrawal</button><button class="ab" data-act="editItem" data-id="${i.id}" title="Edit / rename">✎</button><button class="ab del" data-act="delItem" data-id="${i.id}" title="Delete">✕</button></div></div>`}
+ if(i.linked){const vs=`${money(i.value,curOf(i))} <span style="color:var(--dim)">/ ${fmt(i.target,curOf(i))}</span>`;
+  return `<div class="glass item ${d?'done':''}" draggable="true" data-iid="${i.id}"><div class="check ${d?'on':''}" style="pointer-events:none">${CHECK}</div>
+   <div class="body"><div class="t">${esc(i.title)}</div><div class="n">${esc(i.note)}</div><div class="prog"><div class="bar"><span style="width:${ratio(i)*100}%"></span></div><div class="val" style="cursor:default">${vs}</div></div></div>
+   <div class="acts"><button class="ab" data-act="editItem" data-id="${i.id}" title="Edit / rename">✎</button></div></div>`}
+ let chip='',note=i.note,xc='';
+ if(i.prayer&&PT&&PT[i.prayer]!=null){const nx=nextPrayer(PT),hn=new Date().getHours()+new Date().getMinutes()/60,isN=nx.id===i.prayer&&!nx.name.includes('tomorrow');
+   chip=`<span class="ptime ${isN?'nx':''} ${!isN&&PT[i.prayer]<hn&&!d?'late':''}">🕰 ${fmtT(PT[i.prayer])}${isN?` · in ${inTxt(nx.in)}`:''}</span>`;xc=isN?' pnext':''}
+ if(i.fast){const s=islamSec(),k=s?fastKinds(new Date(),s):[];
+   chip=k.length?`<span class="ptime fastc">🌙 ${esc(k.join(' · '))}</span>`:'';if(!note)note=k.length?'A sunnah fasting day — tick if you are fasting':'Tick on any day you fast · counted in the month tracker'}
+ let mid=`<div class="t">${esc(i.title)}${chip}</div>${note?`<div class="n">${esc(note)}</div>`:''}`,acts='';
+ if(i.type!=='check'){
+   const vs=i.type==='money'?`${money(i.value,curOf(i))} <span style="color:var(--dim)">/ ${fmt(i.target,curOf(i))}</span>`:`${fmt(i.value)} <span style="color:var(--dim)">/ ${fmt(i.target)} ${esc(i.unit||'')}</span>`;
+   mid+=`<div class="prog"><div class="bar"><span style="width:${ratio(i)*100}%"></span></div><div class="val" data-act="setValue" data-id="${i.id}" title="Set exact value or add a payment">${vs}</div></div>`;
+   acts=`<button class="ab pm" data-act="dec" data-id="${i.id}" title="−${fmt(i.step||1)}">−</button><button class="ab pm" data-act="inc" data-id="${i.id}" title="+${fmt(i.step||1)}">+</button>`;
+ }
+ return `<div class="glass item ${d?'done':''}${xc}${i.fast?' fastitem':''}" draggable="true" data-iid="${i.id}">
+   <div class="check" data-act="toggle" data-id="${i.id}">${CHECK}</div><div class="body">${mid}</div>
+   <div class="acts">${acts}<button class="ab" data-act="editItem" data-id="${i.id}" title="Edit / rename">✎</button><button class="ab del" data-act="delItem" data-id="${i.id}" title="Delete">✕</button></div></div>`;
+}
+function bindDrag(sel,attr,arr,redraw){
+ let dragId=null;
+ document.querySelectorAll(sel).forEach(el=>{
+  el.ondragstart=e=>{dragId=el.dataset[attr];el.classList.add('dragging');e.dataTransfer.effectAllowed='move'};
+  el.ondragend=()=>el.classList.remove('dragging');
+  el.ondragover=e=>{e.preventDefault();el.classList.add('over')};
+  el.ondragleave=()=>el.classList.remove('over');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('over');move(arr,dragId,el.dataset[attr]);save();redraw()};
+ });
+}
+
+/* ================= plan section (monthly budget) ================= */
+const TAGC={debt:'#ff5c7a',save:'#00c2ff',home:'#ffb547',family:'#3ddc97'};
+function tagOf(n){n=n.toLowerCase();if(/emi|debt|loan|tabby/.test(n))return['debt','Debt'];if(/saving/.test(n))return['save','Saving'];if(/rent|utilit|bill|expense/.test(n))return['home','Home'];return null}
+function renderPlan(s){
+ const x=stats(s);setAccent(s.color);
+ if(monthSel[s.id]==null||monthSel[s.id]>=s.months.length)monthSel[s.id]=defaultMonth(s);
+ const k=monthSel[s.id],m=s.months[k];
+ const inc=s.months.reduce((a,m)=>a+(+m.income||0),0),out=x.tot;
+ const ym=nowYM();
+ $('#main').innerHTML=`<div class="view" style="--c:${s.color}">
+  ${headHTML(s,x,`<span class="chip">${x.done} / ${x.total} payments made</span><span class="chip">📅 ${esc(s.months[0]?.label||'')} – ${esc(s.months.at(-1)?.label||'')}</span>`)}
+  <div class="summary">
+    <div class="glass sum tilt">${SPEC}<div class="l">Income (year)</div><div class="v" style="color:#9ff5c9">${money(inc,s.cur)}</div></div>
+    <div class="glass sum tilt">${SPEC}<div class="l">Planned outflow</div><div class="v">${money(out,s.cur)}</div></div>
+    <div class="glass sum tilt">${SPEC}<div class="l">Surplus / deficit</div><div class="v" style="color:${inc-out<0?'#ff8a9a':'#7fe3ff'}">${money(inc-out,s.cur)}</div></div>
+    <div class="glass sum tilt">${SPEC}<div class="l">Paid so far</div><div class="v">${money(x.paid,s.cur)}</div><div class="bar" style="margin-top:12px"><span style="width:${x.pct}%"></span></div></div>
+  </div>
+  ${debtsHTML(s)}
+  <div class="glass chart">${SPEC}<h4>Monthly surplus / deficit<span>click a bar or a month below</span></h4>${barChart(s.months.map(m=>[m.label.slice(0,3),(+m.income||0)-mOut(m)]),{color:s.color,cur:s.cur,signed:true})}</div>
+  <div class="months">${s.months.map((mm,j)=>{const o=mOut(mm),sp=(+mm.income||0)-o,pp=o?mPaid(mm)/o*100:0;
+    return `<div class="mtab ${j===k?'active':''} ${mm.ym===ym?'now':''}" data-act="month" data-m="${j}" style="--mp:${pp}%" title="${esc(mm.label)}"><b>${esc(mm.label.slice(0,3))}</b><small class="${sp<0?'neg':''}">${sp<0?'':'+'}${short(sp,s.cur)}</small><i></i></div>`}).join('')}</div>
+  ${m?`<div class="glass mpanel tilt-none">
+    <div class="mhead"><h3>${esc(m.label)}</h3>
+      <div class="mnums">
+        <div class="mnum click" data-act="editIncome" title="Edit income">Income<b style="color:#9ff5c9">${money(m.income,s.cur)}</b></div>
+        <div class="mnum">Outflow<b>${money(mOut(m),s.cur)}</b></div>
+        <div class="mnum">${(+m.income||0)-mOut(m)<0?'Deficit':'Surplus'}<b style="color:${(+m.income||0)-mOut(m)<0?'#ff8a9a':'#7fe3ff'}">${money((+m.income||0)-mOut(m),s.cur)}</b></div>
+        <div class="mnum">Left to pay<b style="color:#ffd166">${money(mOut(m)-mPaid(m),s.cur)}</b></div>
+      </div>
+      <button class="btn" data-act="allPaid">${m.rows.length&&m.rows.every(r=>r.paid)?'↺ Unmark all':'✓ Mark all paid'}</button>
+    </div>
+    ${m.rows.map(r=>{const t=tagOf(r.name);return `<div class="prow ${r.paid?'paid':''}" draggable="true" data-rid="${r.id}">
+      <div class="check ${r.paid?'on':''}" data-act="rowToggle" data-id="${r.id}">${CHECK}</div>
+      <div class="nm">${esc(r.name)}${t?`<span class="ptag" style="--tc:${TAGC[t[0]]}">${t[1]}</span>`:''}</div>
+      <div class="am" data-act="rowEdit" data-id="${r.id}">${money(r.amount,s.cur)}</div>
+      <div class="acts"><button class="ab" data-act="rowEdit" data-id="${r.id}" title="Edit / rename">✎</button><button class="ab del" data-act="rowDel" data-id="${r.id}" title="Delete">✕</button></div></div>`}).join('')||'<div class="empty" style="padding:30px">No payments this month.</div>'}
+    <div class="quickadd" style="margin-top:12px;padding-left:16px;border-radius:14px;background:rgba(0,0,0,.2);box-shadow:0 2px 5px rgba(0,0,0,.45) inset">
+      <input id="ra" placeholder="Add a payment to ${esc(m.label)}…" autocomplete="off">
+      <input id="rv" class="amt" type="number" placeholder="Amount">
+      <button class="btn primary" data-act="rowAdd">Add</button>
+    </div></div>`:''}
+ </div>`;
+ bindRename(s);
+ if(m){const go=e=>{if(e.key==='Enter')act('rowAdd')};$('#ra').onkeydown=go;$('#rv').onkeydown=go;
+   bindDrag('.prow','rid',m.rows,()=>renderPlan(s));}
+ document.querySelectorAll('.chart rect.b').forEach((b,j)=>b.onclick=()=>{monthSel[s.id]=j;renderPlan(s)});
+}
+
+/* ================= settings ================= */
+function renderSettings(){
+ setAccent('#7c5cff');
+ $('#main').innerHTML=`<div class="view settings" style="max-width:740px">
+  <div class="hero"><div><div class="hello">Preferences</div><h2>Settings</h2></div></div>
+  <div class="glass"><h4>Personal</h4><p>Shown on your dashboard. The currency is the default for money items (items can have their own, e.g. INR).</p>
+   <div class="row"><div class="field"><label>Your name</label><input id="sName" value="${esc(S.settings.name)}" placeholder="Your name"></div>
+   <div class="field"><label>Default currency</label><input id="sCur" value="${esc(S.settings.currency)}" placeholder="AED, INR, $…"></div></div>
+   <button class="btn primary" data-act="saveSettings">Save</button></div>
+
+  <div class="glass"><h4>☁ Google Drive sync</h4><div id="syncbox">${syncBoxHTML()}</div></div>
+  <div class="glass"><h4>📲 Install on this device</h4><div id="instbox">${installHTML()}</div></div>
+  <div class="glass"><h4>Backup</h4><p>Your data is stored privately on this device${SY.on?' and in your Google Drive':''}. Export a backup file to keep a copy, or to move it into the online app.</p>
+   <div class="tools"><button class="btn" data-act="export">⬇ Export backup</button><button class="btn" data-act="import">⬆ Import backup</button></div></div>
+  <div class="glass"><h4>Start over</h4><p>Restore all original sections. This erases everything you've added.</p>
+   <button class="btn danger" data-act="factory">Reset everything</button></div>
+ </div>`;
+}
+
+/* ================= modal ================= */
+function modal(html,onSave,color){
+ const w=document.createElement('div');w.className='scrim';
+ w.innerHTML=`<div class="modal" style="--c:${color||'var(--c)'}">${html}<div class="mfoot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
+ document.body.appendChild(w);
+ const close=()=>w.remove();
+ w.onclick=e=>{if(e.target===w||e.target.hasAttribute('data-x'))close()};
+ w.querySelector('[data-ok]').onclick=()=>{if(onSave(w)!==false)close()};
+ w.onkeydown=e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target.tagName!=='TEXTAREA')w.querySelector('[data-ok]').click()};
+ setTimeout(()=>{const f=w.querySelector('input,textarea');f&&f.focus();f&&f.select&&f.select()},50);
+ return w;
+}
+function sectionModal(s){
+ const isNew=!s; s=s||{name:'',icon:'🎯',color:COLORS[S.sections.length%COLORS.length],daily:false,items:[]};
+ let icon=s.icon,color=s.color;
+ const w=modal(`<h3>${isNew?'New section':'Customize section'}</h3>
+  <div class="field"><label>Name</label><input id="mName" value="${esc(s.name)}" placeholder="e.g. Family, Career, Reading…"></div>
+  <div class="field"><label>Icon</label><div class="emojis">${EMOJIS.map(e=>`<button class="${e===icon?'sel':''}" data-e="${e}">${e}</button>`).join('')}</div></div>
+  <div class="field"><label>Colour</label><div class="colors">${COLORS.map(c=>`<button class="${c===color?'sel':''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>
+  ${s.kind==='plan'?`<div class="field"><label>Currency</label><input id="mCur" value="${esc(s.cur||'')}"></div>`:`<div class="field"><label class="toggle"><input type="checkbox" id="mDaily" ${s.daily?'checked':''}><span class="sw"></span>Reset ticks & progress every day</label>
+  <div class="hint">Great for prayers, diet and exercise. Leave off for money goals.</div></div>`}`,
+ w=>{const n=w.querySelector('#mName').value.trim();if(!n){w.querySelector('#mName').focus();return false}
+  Object.assign(s,{name:n,icon,color});
+  if(s.kind==='plan')s.cur=w.querySelector('#mCur').value.trim();else s.daily=w.querySelector('#mDaily').checked;
+  if(isNew){s.id=uid();S.sections.push(s);view=s.id}
+  save();render();toast(isNew?'Section created':'Section updated')},color);
+ w.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{icon=b.dataset.e;w.querySelectorAll('[data-e]').forEach(x=>x.classList.toggle('sel',x===b))});
+ w.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{color=b.dataset.c;w.querySelector('.modal').style.setProperty('--c',color);w.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('sel',x===b))});
+}
+function itemModal(s,i){
+ const isNew=!i; i=i||{type:$('#qt')?.value||'check',title:'',note:'',value:0,target:100,unit:'',step:1,cur:''};
+ const w=modal(`<h3>${isNew?'New item':'Edit item'}</h3>
+  <div class="field"><label>Title</label><input id="iT" value="${esc(i.title)}" placeholder="What do you want to track?"></div>
+  <div class="field"><label>Note (optional)</label><input id="iN" value="${esc(i.note)}" placeholder="A small reminder or detail"></div>
+  <div class="field"><label>Type</label><select id="iY"><option value="check">Checkbox — done / not done</option><option value="progress">Progress — count toward a target</option><option value="money">Money — amount toward a goal</option><option value="log">Log — record amounts over time (e.g. withdrawals)</option></select></div>
+  <div id="iNum"><div class="row3" id="iR3">
+   <div class="field"><label>Current</label><input id="iV" type="number" value="${+i.value||0}"></div>
+   <div class="field"><label>Target</label><input id="iG" type="number" value="${+i.target||0}"></div>
+   <div class="field"><label>+/− step</label><input id="iS" type="number" value="${+i.step||1}"></div></div>
+   <div class="field" id="iUw"><label>Unit</label><input id="iU" value="${esc(i.unit||'')}" placeholder="pages, min, glasses, km…"></div>
+   <div class="field" id="iCw"><label>Currency</label><input id="iC" value="${esc(i.cur||'')}" placeholder="Default: ${esc(S.settings.currency||'none')}"></div></div>`,
+ w=>{const t=w.querySelector('#iT').value.trim();if(!t){w.querySelector('#iT').focus();return false}
+  const ty=w.querySelector('#iY').value;
+  Object.assign(i,{title:t,note:w.querySelector('#iN').value.trim(),type:ty});
+  if(ty==='log'){i.entries=i.entries||[];i.cur=w.querySelector('#iC').value.trim()}
+  else if(ty!=='check'){i.value=+w.querySelector('#iV').value||0;i.target=+w.querySelector('#iG').value||0;i.step=+w.querySelector('#iS').value||1;i.unit=w.querySelector('#iU').value.trim();i.cur=w.querySelector('#iC').value.trim()}
+  else if(i.done==null)i.done=false;
+  if(isNew){i.id=uid();s.items.push(i)}
+  save();render();toast(isNew?'Item added':'Item saved')},s.color);
+ const sel=w.querySelector('#iY');sel.value=i.type;
+ const sync=()=>{const v=sel.value;w.querySelector('#iNum').style.display=v==='check'?'none':'';w.querySelector('#iR3').style.display=v==='log'?'none':'';
+  w.querySelector('#iUw').style.display=v==='progress'?'':'none';w.querySelector('#iCw').style.display=v==='money'||v==='log'?'':'none'};
+ sel.onchange=sync;sync();
+}
+
+/* ================= toast, confetti, tilt ================= */
+let tt;
+function toast(msg,undo){
+ document.querySelectorAll('.toast').forEach(t=>t.remove());clearTimeout(tt);
+ const t=document.createElement('div');t.className='toast';t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button>Undo</button>':''}`;
+ document.body.appendChild(t);
+ if(undo)t.querySelector('button').onclick=()=>{undo();t.remove()};
+ tt=setTimeout(()=>t.remove(),undo?6000:2600);
+}
+function confetti(x,y,c){
+ const cols=[c,'#fff','#ffd166','#7fe3ff'];
+ for(let k=0;k<24;k++){const d=document.createElement('div');d.className='confetti';d.style.background=cols[k%4];d.style.left=x+'px';d.style.top=y+'px';document.body.appendChild(d);
+  const a=Math.random()*Math.PI*2,v=60+Math.random()*100;
+  d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v+70}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:900+Math.random()*500,easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>d.remove()}
+}
+let tiltEl=null;
+document.addEventListener('mousemove',e=>{
+ const el=e.target.closest('.tilt');
+ if(tiltEl&&tiltEl!==el){tiltEl.style.removeProperty('--rx');tiltEl.style.removeProperty('--ry')}
+ tiltEl=el;if(!el)return;
+ const r=el.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+ const amt=r.width>600?3:8;
+ el.style.setProperty('--ry',((px-.5)*amt)+'deg');el.style.setProperty('--rx',((.5-py)*amt)+'deg');
+ el.style.setProperty('--mx',px*100+'%');el.style.setProperty('--my',py*100+'%');
+});
+
+/* ================= actions ================= */
+const snapshot=()=>JSON.stringify(S);
+function restore(snap){S=JSON.parse(snap);save();render()}
+function act(a,id,el){
+ const s=find(view);
+ const it=s&&id&&s.items?s.items.find(x=>x.id===id):null;
+ const m=s&&s.kind==='plan'?s.months[monthSel[s.id]??0]:null;
+ const row=m&&id?m.rows.find(r=>r.id===id):null;
+ switch(a){
+  case 'addSection': return sectionModal();
+  case 'editSection': return sectionModal(s);
+  case 'delSection':{const snap=snapshot();const nm=s.name;S.sections=S.sections.filter(x=>x!==s);view='dash';save();render();return toast('Deleted “'+nm+'”',()=>restore(snap))}
+  case 'resetSection':{const snap=snapshot();
+    if(s.kind==='plan')planRows(s).forEach(r=>r.paid=false);else s.items.forEach(i=>{if(i.type==='check')i.done=false;else if(s.daily)i.value=0});
+    save();render();return toast(s.kind==='plan'?'All payments unmarked':s.daily?'Section reset':'Ticks cleared (amounts kept)',()=>restore(snap))}
+  case 'quickAdd':{const v=$('#qa').value.trim();if(!v)return $('#qa').focus();const ty=$('#qt').value;
+    const i=ty==='check'?C(v):ty==='money'?M(v,0,1000,100):P(v,0,10,'',1);s.items.push(i);save();renderSection(s);renderSide();$('#qa').focus();
+    if(ty!=='check')toast('Added — click ✎ to set the target');return}
+  case 'addItem': return itemModal(s);
+  case 'editItem': return itemModal(s,it);
+  case 'delItem':{const snap=snapshot();s.items=s.items.filter(x=>x!==it);save();render();return toast('Item deleted',()=>restore(snap))}
+  case 'toggle':{const was=isDone(it);
+    if(it.type==='check')it.done=!it.done;else it.value=was?0:it.target;
+    save();render();if(!was){const r=el.getBoundingClientRect();confetti(r.left+14,r.top+14,s.color);if(pct(s)===100)setTimeout(()=>toast('🎉 '+s.name+' complete — Alhamdulillah!'),300)}return}
+  case 'inc': case 'dec':{const was=isDone(it);it.value=Math.max(0,Math.round(((+it.value||0)+(a==='inc'?1:-1)*(+it.step||1))*100)/100);save();render();
+    if(!was&&isDone(it)){const r=el.getBoundingClientRect();confetti(r.left,r.top,s.color)}return}
+  case 'setValue':{modal(`<h3>${esc(it.title)}</h3><div class="row"><div class="field"><label>Current ${it.type==='money'?'amount':'value'}</label><input id="v1" type="number" value="${+it.value||0}"></div><div class="field"><label>Add / subtract</label><input id="v2" type="number" placeholder="e.g. 250 or -50"></div></div><div class="hint">Type an exact value, or an amount to add (like a payment you just made).</div>`,
+    w=>{const add=parseFloat(w.querySelector('#v2').value);it.value=isNaN(add)?(+w.querySelector('#v1').value||0):Math.max(0,(+it.value||0)+add);save();render()},s.color);return}
+  case 'logAdd':{const c=curOf(it);modal(`<h3>${esc(it.title)}</h3>
+     <div class="row"><div class="field"><label>Amount withdrawn (${esc(c)})</label><input id="w1" type="number" placeholder="e.g. 50000"></div>
+     <div class="field"><label>Date</label><input id="w2" type="date" value="${today()}"></div></div>
+     <div class="field"><label>Note (optional)</label><input id="w3" placeholder="e.g. profit from March trades"></div>
+     <div class="hint">For your reference only — it is not added to your savings. Include it in that month's total saving if you moved it in.</div>`,
+    w=>{const a=+w.querySelector('#w1').value;if(!a){w.querySelector('#w1').focus();return false}
+      (it.entries=it.entries||[]).push({id:uid(),amount:a,date:w.querySelector('#w2').value||today(),note:w.querySelector('#w3').value.trim()});
+      save();render();toast(money(a,c)+' withdrawal recorded');const r=$('#main').getBoundingClientRect();confetti(r.left+r.width/2,r.top+120,s.color)},s.color);return}
+  case 'logDel':{const snap=snapshot();it.entries=(it.entries||[]).filter(e=>e.id!==el.dataset.e);syncGoal(s);save();render();return toast('Entry removed',()=>restore(snap))}
+  case 'actLog':return actEntryModal(s,{id:uid(),type:el.dataset.t,date:today(),min:0,note:'',t:String(Date.now())},true);
+  case 'actEdit':{const e=s.activity.log.find(x=>x.id===el.dataset.e);if(e)actEntryModal(s,e,false);return}
+  case 'actDel':{const snap=snapshot();s.activity.log=s.activity.log.filter(x=>x.id!==el.dataset.e);save();const y=$('#main').scrollTop;renderSection(s);renderSide();$('#main').scrollTop=y;return toast('Entry removed',()=>restore(snap))}
+  case 'actTypes':return actTypesModal(s);
+  case 'islamSet':return islamSetModal(s);
+  case 'iday':return islamDayModal(s,el.dataset.d);
+  case 'imon':{const b=islamMonth||new Date();islamMonth=new Date(b.getFullYear(),b.getMonth()+(+el.dataset.d),1);const y=$('#main').scrollTop;renderSection(s);$('#main').scrollTop=y;return}
+  case 'notifyOn':{if(!('Notification' in window))return toast('Desktop notifications are not available here — reminders show inside the app');
+    if(Notification.permission==='granted'){try{new Notification('🔔 Barakah reminders are on',{body:'You will be reminded the evening before Monday, Thursday and white-day fasts, and on the day.'})}catch(e){}return toast('Reminders are already on')}
+    Notification.requestPermission().then(p=>{toast(p==='granted'?'🔔 Reminders turned on':'Windows blocked notifications — reminders will still show inside the app');renderSection(s);notifyCheck()});return}
+  case 'editStart':{modal(`<h3>Savings in hand on 1 Jan 2027</h3><div class="field"><label>Amount (${esc(s.chart.cur)})</label><input id="st" type="number" value="${+s.chart.start||0}"></div><div class="hint">Everything you type for each month is added on top of this.</div>`,
+    w=>{s.chart.start=+w.querySelector('#st').value||0;syncGoal(s);save();render()},s.color);return}
+  case 'chartView':{s.chart.view=el.dataset.v;save();const y=$('#main').scrollTop;renderSection(s);$('#main').scrollTop=y;return}
+  /* plan */
+  case 'month': monthSel[s.id]=+el.dataset.m; return renderPlan(s);
+  case 'rowToggle':{row.paid=!row.paid;save();render();if(row.paid){const r=el.getBoundingClientRect();confetti(r.left+14,r.top+14,s.color);
+    if(m.rows.every(r=>r.paid))setTimeout(()=>toast('🎉 '+m.label+' fully paid — Alhamdulillah!'),300)}return}
+  case 'allPaid':{const snap=snapshot();const all=m.rows.every(r=>r.paid);m.rows.forEach(r=>r.paid=!all);save();render();return toast(all?'All unmarked':m.label+' marked paid',()=>restore(snap))}
+  case 'rowEdit':{modal(`<h3>Edit payment</h3><div class="field"><label>Name</label><input id="r1" value="${esc(row.name)}"></div><div class="field"><label>Amount (${esc(s.cur)})</label><input id="r2" type="number" value="${+row.amount||0}"></div>
+     <div class="field"><label class="toggle"><input type="checkbox" id="r3"><span class="sw"></span>Apply this change to every month that has “${esc(row.name)}”</label></div>`,
+    w=>{const n=w.querySelector('#r1').value.trim();if(!n)return false;const amt=+w.querySelector('#r2').value||0;
+      if(w.querySelector('#r3').checked){const old=row.name,oldA=row.amount;s.months.forEach(mm=>mm.rows.forEach(r=>{if(r.name===old){r.name=n;if(r.amount===oldA||r===row)r.amount=amt}}))}
+      else{row.name=n;row.amount=amt}save();render();toast('Payment saved')},s.color);return}
+  case 'rowDel':{const snap=snapshot();m.rows=m.rows.filter(r=>r!==row);save();render();return toast('Payment removed',()=>restore(snap))}
+  case 'rowAdd':{const n=$('#ra').value.trim(),v=+$('#rv').value||0;if(!n)return $('#ra').focus();m.rows.push({id:uid(),name:n,amount:v,paid:false});save();renderPlan(s);renderSide();$('#ra').focus();return}
+  case 'editIncome':{modal(`<h3>${esc(m.label)} income</h3><div class="field"><label>Income (${esc(s.cur)})</label><input id="n1" type="number" value="${+m.income||0}"></div>`,
+    w=>{m.income=+w.querySelector('#n1').value||0;save();render()},s.color);return}
+  /* settings */
+  case 'saveSettings': S.settings.name=$('#sName').value.trim();S.settings.currency=$('#sCur').value.trim();save();render();return toast('Settings saved');
+  case 'reloadSheets':{const snap=snapshot();S.ver=1;save();load();render();return toast('2027 plan reloaded',()=>restore(snap))}
+  case 'export':{const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='barakah-backup-'+today()+'.json';l.click();URL.revokeObjectURL(u);return toast('Backup downloaded')}
+  case 'import':{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.sections)throw 0;const snap=snapshot();localStorage.setItem(KEY,JSON.stringify(d));load();save();view='dash';render();toast('Backup restored',()=>restore(snap))}catch(e){toast('That file is not a Barakah backup')}};r.readAsText(f.files[0])};f.click();return}
+  case 'syncConnect':return syncConnect();
+  case 'syncNow':return SY.on?syncNow(true):(view='settings',render());
+  case 'syncOff':{SY.on=false;gTok=null;saveSY();setSync('off');render();return toast('Sync turned off on this device — your Drive copy is kept')}
+  case 'install':{if(installEvt){installEvt.prompt();installEvt.userChoice.then(()=>{installEvt=null;render()})}return}
+  case 'factory':{const snap=snapshot();S=defaults();view='dash';save();render();return toast('Everything reset',()=>restore(snap))}
+ }
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('.scrim'))return;
+ const a=e.target.closest('[data-act]'),g=e.target.closest('[data-go]');
+ if(a){e.stopPropagation();return act(a.dataset.act,a.dataset.id,a)}
+ if(g){view=g.dataset.go;render();$('#main').scrollTop=0}
+});
+document.addEventListener('dblclick',e=>{if(e.target.closest('[data-act]'))return;const it=e.target.closest('.item');if(it)act('editItem',it.dataset.iid);const pr=e.target.closest('.prow');if(pr)act('rowEdit',pr.dataset.rid)});
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('.scrim')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;
+ if(e.ctrlKey&&e.key>='1'&&e.key<='9'){const s=S.sections[+e.key-1];if(s){view=s.id;render()}}
+ if(e.ctrlKey&&e.key==='0'){view='dash';render()}
+ const s=find(view);
+ if(s&&s.kind==='plan'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){monthSel[s.id]=Math.min(s.months.length-1,Math.max(0,(monthSel[s.id]??0)+(e.key==='ArrowRight'?1:-1)));renderPlan(s)}
+ if(e.key==='n'&&s){e.preventDefault();($('#qa')||$('#ra'))?.focus()}
+});
+
+/* ================= Google Drive sync (same data on Windows and Android) ================= */
+const SYNC_KEY='barakah.sync', DRIVE_FILE='barakah-data.json', DRIVE_FOLDER='Barakah';
+const SY=Object.assign({clientId:'',fileId:'',folderId:'',on:false,last:0},(()=>{try{return JSON.parse(localStorage.getItem(SYNC_KEY))||{}}catch(e){return {}}})());
+const saveSY=()=>localStorage.setItem(SYNC_KEY,JSON.stringify(SY));
+const ONLINE=location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const clientId=()=>(window.BARAKAH_CLIENT_ID||SY.clientId||'').trim();
+let gTok=null,gExp=0,syncBusy=false,syncT=null,syncState=SY.on?'idle':'off',syncMsg='';
+function setSync(st,msg){syncState=st;syncMsg=msg||'';const c=$('#syncchip');if(c)c.outerHTML=syncChipHTML();if(view==='settings'&&$('#syncbox'))$('#syncbox').innerHTML=syncBoxHTML()}
+function ago(t){if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+function syncChipHTML(){
+ if(!SY.on)return `<div id="syncchip" class="syncchip off" data-go="settings" title="Set up Google Drive sync">☁ Drive sync off</div>`;
+ const t={idle:['ok','☁ Synced · '+ago(SY.last)],ok:['ok','☁ Synced · '+ago(SY.last)],syncing:['busy','⟳ Syncing…'],paused:['warn','☁ Tap to sync'],error:['err','⚠ Sync problem']}[syncState]||['ok','☁'];
+ return `<div id="syncchip" class="syncchip ${t[0]}" data-act="syncNow" title="${esc(syncMsg||'Google Drive sync')}">${t[1]}</div>`}
+function loadGIS(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();
+ const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.onload=ok;x.onerror=()=>no(new Error('Could not reach Google — check the internet'));document.head.appendChild(x)})}
+function getToken(consent){return loadGIS().then(()=>new Promise((ok,no)=>{
+ const c=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:'https://www.googleapis.com/auth/drive.file',
+  callback:r=>{if(r.error)return no(new Error(r.error_description||r.error));gTok=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok(gTok)},
+  error_callback:e=>no(new Error(e.type==='popup_closed'?'Google sign-in window was closed':e.type==='popup_failed_to_open'?'popup':'Google sign-in failed'))});
+ c.requestAccessToken({prompt:consent?'consent':''})}))}
+async function gfetch(url,opt={}){
+ const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+gTok}});
+ if(r.status===401||r.status===403&&!/upload/.test(url)){gTok=null;throw new Error('auth')}
+ if(!r.ok)throw new Error('Google Drive answered '+r.status);return r}
+const DRV='https://www.googleapis.com/drive/v3/files',UPL='https://www.googleapis.com/upload/drive/v3/files';
+async function driveFind(){
+ if(SY.fileId){try{const j=await (await gfetch(`${DRV}/${SY.fileId}?fields=id,trashed`)).json();if(!j.trashed)return SY.fileId}catch(e){if(e.message==='auth')throw e}}
+ const q=encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);
+ const j=await (await gfetch(`${DRV}?q=${q}&orderBy=modifiedTime desc&fields=files(id)`)).json();
+ SY.fileId=j.files?.[0]?.id||'';saveSY();return SY.fileId}
+async function driveFolder(){
+ if(SY.folderId)return SY.folderId;
+ const q=encodeURIComponent(`name='${DRIVE_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+ const j=await (await gfetch(`${DRV}?q=${q}&fields=files(id)`)).json();
+ SY.folderId=j.files?.[0]?.id||(await (await gfetch(`${DRV}?fields=id`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:DRIVE_FOLDER,mimeType:'application/vnd.google-apps.folder'})})).json()).id;
+ saveSY();return SY.folderId}
+async function driveUpload(){
+ const body=JSON.stringify(S);
+ if(!SY.fileId){const meta={name:DRIVE_FILE,mimeType:'application/json',parents:[await driveFolder()]},b='barakah'+Date.now();
+  const mp=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`;
+  SY.fileId=(await (await gfetch(`${UPL}?uploadType=multipart&fields=id`,{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:mp})).json()).id}
+ else await gfetch(`${UPL}/${SY.fileId}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json; charset=UTF-8'},body});
+ SY.last=Date.now();saveSY()}
+const driveDownload=async()=>(await gfetch(`${DRV}/${SY.fileId}?alt=media`)).json();
+function applyRemote(d){quiet++;try{localStorage.setItem(KEY,JSON.stringify(d));load()}finally{quiet--}
+ const y=$('#main')?.scrollTop||0;render();if($('#main'))$('#main').scrollTop=y}
+const uiBusy=()=>document.querySelector('.scrim')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
+/* pull the newer copy, push ours if it is newer. gesture=true when started by a tap (Google may need a sign-in window) */
+async function syncNow(gesture,first){
+ if(!SY.on||!ONLINE||!clientId())return;
+ if(syncBusy)return;syncBusy=true;setSync('syncing');
+ try{
+  if(!gTok||Date.now()>gExp-60000){if(!gesture){setSync('paused','Tap to sign in to Google again');return}await getToken(false)}
+  const id=await driveFind();
+  if(!id){await driveUpload();return setSync('ok')}
+  const remote=await driveDownload(),rt=+remote.updated||0,lt=+S.updated||0;
+  if(first&&rt&&lt&&rt!==lt&&remote.sections){syncBusy=false;return chooseCopy(remote)}
+  if(rt>lt&&remote.sections){if(uiBusy()){setSync('idle');return}applyRemote(remote);SY.last=Date.now();saveSY()}
+  else if(lt>rt)await driveUpload();
+  else{SY.last=Date.now();saveSY()}
+  setSync('ok');
+ }catch(e){setSync(e.message==='auth'||e.message==='popup'?'paused':'error',e.message==='auth'?'Tap to sign in to Google again':e.message==='popup'?'Allow pop-ups, then tap to sync':e.message)}
+ finally{syncBusy=false}}
+function syncSoon(){if(!SY.on||!ONLINE)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),2500)}
+function chooseCopy(remote){
+ const w=modal(`<h3>Two copies of your planner</h3><p style="color:var(--muted);font-size:13.5px;line-height:1.55">Google Drive already has Barakah data (last changed ${esc(new Date(+remote.updated).toLocaleString())}). This device's copy was last changed ${esc(new Date(+S.updated).toLocaleString())}. Which one should both devices use?</p>
+  <div class="dchk"><label class="ab wide"><input type="radio" name="cp" value="drive" checked> Use the copy in Google Drive</label><label class="ab wide"><input type="radio" name="cp" value="here"> Use this device's copy (replaces the one in Drive)</label></div>`,
+  async w=>{const v=w.querySelector('[name=cp]:checked').value;setSync('syncing');
+   try{if(v==='drive'){const snap=snapshot();applyRemote(remote);SY.last=Date.now();saveSY();toast('Loaded your planner from Google Drive',()=>{restore(snap)})}
+       else{S.updated=Date.now();localStorage.setItem(KEY,JSON.stringify(S));await driveUpload();toast('This copy is now in Google Drive')}
+       setSync('ok')}catch(e){setSync('error',e.message)}},'#7c5cff');
+ w.querySelector('[data-ok]').textContent='Continue'}
+async function syncConnect(){
+ const id=($('#gcid')?.value||'').trim();if(id&&!window.BARAKAH_CLIENT_ID){SY.clientId=id;saveSY()}
+ if(!clientId())return toast('Paste your Google client ID first');
+ try{setSync('syncing');await getToken(true);SY.on=true;saveSY();setSync('idle');await syncNow(true,true);if(syncState==='ok')toast('☁ Google Drive sync is on')}
+ catch(e){setSync(SY.on?'error':'off',e.message);toast(e.message==='popup'?'Your browser blocked the Google window — allow pop-ups and try again':e.message)}}
+function syncBoxHTML(){
+ if(!ONLINE)return `<p>Sync with Google Drive works in the online version of Barakah (the same app, opened from its web link). Here, use <b>Export backup</b> below to move your data there once.</p>`;
+ return SY.on?`<p>On · your planner is saved to <b>Google Drive › ${DRIVE_FOLDER} › ${DRIVE_FILE}</b> and kept the same on every device you connect. Last synced ${ago(SY.last)}.${syncState==='error'?`<br><span style="color:#ff8a9a">${esc(syncMsg)}</span>`:''}</p>
+  <div class="tools"><button class="btn primary" data-act="syncNow">⟳ Sync now</button><button class="btn" data-act="syncOff">Turn off on this device</button></div>`
+ :`<p>Connect the same Google account on your PC and your phone, and every change you make is saved to your Google Drive and appears on the other device.</p>
+  ${window.BARAKAH_CLIENT_ID?'':`<div class="field"><label>Google client ID (from the setup steps)</label><input id="gcid" value="${esc(SY.clientId)}" placeholder="1234…apps.googleusercontent.com"></div>`}
+  <button class="btn primary" data-act="syncConnect">☁ Connect Google Drive</button>${syncMsg&&syncState!=='syncing'?`<p style="color:#ff8a9a;margin-top:10px">${esc(syncMsg)}</p>`:''}`}
+/* install as an app (Edge / Chrome on Windows, Chrome on Android) */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='settings'&&$('#instbox'))$('#instbox').innerHTML=installHTML()});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function installHTML(){
+ if(!ONLINE)return '<p>This is the Windows-only copy. Open the online link to install Barakah on Windows and Android.</p>';
+ if(standalone())return '<p>✓ Barakah is installed as an app on this device.</p>';
+ return installEvt?`<p>Add Barakah to this device as an app — own icon, own window, works offline.</p><button class="btn primary" data-act="install">⬇ Install Barakah</button>`
+ :`<p><b>Windows (Edge or Chrome):</b> click the install icon at the right of the address bar, or ⋯ › Apps › Install Barakah.<br><b>Android (Chrome):</b> ⋮ › Add to Home screen › Install.</p>`}
+if(ONLINE){
+ const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);
+ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(false)});
+ setInterval(()=>{if(document.visibilityState==='visible')syncNow(false)},90000);
+ document.addEventListener('pointerdown',e=>{if(syncState==='paused'&&!e.target.closest('[data-act=syncNow]'))syncNow(true)},true);
+}
+
+function render(){
+ rollover();
+ if(view!=='dash'&&view!=='settings'&&!find(view))view='dash';
+ renderSide();
+ if(view==='dash')renderDash();else if(view==='settings')renderSettings();
+ else{const s=find(view);s.kind==='plan'?renderPlan(s):renderSection(s)}
+}
+setInterval(()=>{const busy=document.querySelector('.scrim')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
+ if(S.lastDay!==today()&&!busy)render();
+ else if(!busy&&find(view)?.islam){const y=$('#main').scrollTop;renderSection(find(view));$('#main').scrollTop=y} // keep "next prayer in …" fresh
+ notifyCheck()},60000);
+load();render();setTimeout(notifyCheck,3000);if(SY.on)setTimeout(()=>syncNow(false),800);
+
+</script>
+</body>
+</html>
